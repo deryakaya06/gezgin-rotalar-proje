@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
-import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import type { Location, WithId } from '@repo/shared';
+import { personalizeWeights, recommendLocations, type Location, type WithId } from '@repo/shared';
 
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -14,6 +14,9 @@ import { Chip } from '@/components/ui/chip';
 import { FadeInItem, PressableScale } from '@/components/ui/motion';
 import { TextField } from '@/components/ui/text-field';
 import { ContentColumn, OnPhoto, Radius, Spacing } from '@/constants/theme';
+import { useAuth } from '@/context/auth';
+import { useDismissedPlaces } from '@/hooks/use-dismissed-places';
+import { useRecommender } from '@/hooks/use-recommender';
 import { useTheme } from '@/hooks/use-theme';
 import { photoThumbnail } from '@/services/photos';
 import {
@@ -33,6 +36,26 @@ export default function ExploreScreen() {
   const [search, setSearch] = useState('');
   const [locations, setLocations] = useState<WithId<Location>[]>([]);
   const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
+  const { data: recommender } = useRecommender();
+  const { dismissedIds } = useDismissedPlaces();
+
+  // Cihazda eğitilen modelin ilk önerileri; ağırlıklar veriden öğrenilir ve "Bunu önerme"
+  // seçimleriyle kişiselleşir. Gizlenen mekanlar gösterilmez.
+  const picks = useMemo(() => {
+    if (!recommender || !user) return [];
+    const { weights } = personalizeWeights(recommender.model, user.uid, recommender.learned.model, dismissedIds);
+    return recommendLocations(recommender.model, user.uid, {
+      weights: weights ?? undefined,
+      limit: 6 + dismissedIds.size,
+    })
+      .filter((rec) => !dismissedIds.has(rec.id))
+      .slice(0, 6)
+      .flatMap((rec) => {
+        const location = recommender.locationsById.get(rec.id);
+        return location ? [{ ...rec, location }] : [];
+      });
+  }, [recommender, user, dismissedIds]);
 
   useEffect(() => {
     fetchLocations()
@@ -69,6 +92,56 @@ export default function ExploreScreen() {
         returnKeyType="search"
         clearButtonMode="while-editing"
       />
+
+      {picks.length > 0 && !search ? (
+        <View style={styles.picks}>
+          <View style={styles.picksHead}>
+            <ThemedText type="heading">Sana Özel</ThemedText>
+            <Pressable onPress={() => router.push('/recommendations')} hitSlop={8} accessibilityRole="button">
+              <ThemedText type="smallBold" style={{ color: theme.primary }}>
+                Tümü ve seçenekler
+              </ThemedText>
+            </Pressable>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.picksRow}>
+            {picks.map(({ id, location, reasons, score }) => (
+              <PressableScale
+                key={id}
+                style={[styles.pick, { backgroundColor: theme.surface, shadowColor: theme.shadow }]}
+                onPress={() => openLocation(location)}
+                accessibilityRole="button"
+                accessibilityLabel={`${location.name}. ${reasons[0]}`}
+              >
+                <View style={[styles.pickCover, { backgroundColor: theme.backgroundElement }]}>
+                  {location.coverPhotoUrl ? (
+                    <Image
+                      source={{ uri: photoThumbnail(location.coverPhotoUrl, 400, 260) }}
+                      style={StyleSheet.absoluteFill}
+                      contentFit="cover"
+                      transition={150}
+                    />
+                  ) : (
+                    <ThemedText style={styles.coverEmoji}>{categoryEmoji(location.category)}</ThemedText>
+                  )}
+                  <View style={styles.pickScore}>
+                    <ThemedText type="caption" style={styles.badgeText}>
+                      %{Math.round(score * 100)}
+                    </ThemedText>
+                  </View>
+                </View>
+                <View style={styles.pickText}>
+                  <ThemedText type="smallBold" numberOfLines={1}>
+                    {location.name}
+                  </ThemedText>
+                  <ThemedText type="caption" themeColor="textSecondary" numberOfLines={2}>
+                    {reasons[0]}
+                  </ThemedText>
+                </View>
+              </PressableScale>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
 
       <View style={styles.chipRow}>
         {LOCATION_FILTERS.map((f) => (
@@ -234,4 +307,27 @@ const styles = StyleSheet.create({
   onPhotoSoft: { color: OnPhoto.textSoft, letterSpacing: 0.3 },
   rating: { color: OnPhoto.rating },
   emptyText: { textAlign: 'center', marginTop: Spacing.four },
+  picks: { gap: Spacing.two },
+  picksHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  picksRow: { gap: Spacing.three, paddingVertical: Spacing.two, paddingRight: Spacing.four },
+  pick: {
+    width: 170,
+    borderRadius: Radius.large,
+    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  pickCover: { height: 100, alignItems: 'center', justifyContent: 'center' },
+  pickScore: {
+    position: 'absolute',
+    top: Spacing.two,
+    right: Spacing.two,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: Radius.pill,
+    backgroundColor: OnPhoto.badge,
+  },
+  pickText: { padding: Spacing.two, gap: 2, minHeight: 64 },
 });

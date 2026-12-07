@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -20,6 +20,7 @@ import { Avatar } from '@/components/avatar';
 import { CheckInPhoto } from '@/components/check-in-photo';
 import { LikeButton } from '@/components/like-button';
 import { ReportCheckInButton } from '@/components/report-check-in-button';
+import { SuggestedTravelers } from '@/components/suggested-travelers';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Card } from '@/components/ui/card';
@@ -29,6 +30,7 @@ import { Tag } from '@/components/ui/tag';
 import { ContentColumn, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { db } from '@/firebase';
+import { useRecommender } from '@/hooks/use-recommender';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDate } from '@/utils/format';
 
@@ -104,6 +106,9 @@ export default function HomeScreen() {
   const theme = useTheme();
   const { user } = useAuth();
   const [error, setError] = useState('');
+  const { data: recommender } = useRecommender();
+  // Öneri modelinin "tanıyor olabileceğin gezginler" listesinden takip edilenler çıkarılır.
+  const suggestionExclude = useMemo(() => new Set(followingIds ?? []), [followingIds]);
   // Takip listesi yalnızca "Takip Edilenler" sekmesinin sorgusunu etkiler. Liste henüz
   // gelmediyse (null) anahtar ayrıdır; geldiğinde değişir ve yükleme yeniden çalışır.
   const followingKey =
@@ -224,6 +229,10 @@ export default function HomeScreen() {
                   onPress={() => selectMode('takip')}
                 />
               </View>
+
+              {mode === 'takip' && recommender && user && followingIds !== null ? (
+                <SuggestedTravelers model={recommender.model} userId={user.uid} exclude={suggestionExclude} />
+              ) : null}
             </>
           }
           renderItem={({ item, index }) => (

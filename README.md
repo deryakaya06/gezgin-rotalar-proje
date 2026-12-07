@@ -13,6 +13,7 @@
 | 4 | Check-in ve Oyunlaştırma | [docs/sprint-4.md](docs/sprint-4.md) |
 | 5 | Sosyal Akış ve Admin Paneli | [docs/sprint-5.md](docs/sprint-5.md) |
 | 6 | Takvim, Rotalar ve Moderasyon | [docs/sprint-6.md](docs/sprint-6.md) |
+| + | Makine Öğrenmesi: öneri motoru | [docs/makine-ogrenmesi.md](docs/makine-ogrenmesi.md) |
 
 ## Özellikler
 
@@ -60,6 +61,13 @@
 - Gezi planlama (tarih, en fazla 10 durak, not)
 - Paylaşım şikâyet etme; admin panelde şikâyetler, paylaşım kaldırma ve sponsor istatistikleri
 
+**Makine öğrenmesi** (hoca geri bildirimi)
+
+- Cihazda eğitilen hibrit öneri motoru: işbirlikçi filtreleme + TF-IDF içerik + popülerlik + kalite
+- Sinyal ağırlıklarını öğrenen lojistik regresyon; "Bunu önerme" ile kişiselleştirme
+- Keşfet'te **Sana Özel**, strateji seçenekleri, isabet@5 ile strateji karşılaştırması
+- Takip Edilenler'de "Tanıyor olabileceğin gezginler"
+
 ## Yapı
 
 | Klasör | İçerik |
@@ -87,6 +95,7 @@ Telefondaki **Expo Go** uygulamasıyla terminaldeki QR kodu okut (telefon ve bil
 
 ```sh
 npx turbo run lint check-types              # lint + tip kontrolü
+npm test                                     # birim testleri (öneri motoru)
 cd firestore-tests && npm install && npm test   # güvenlik kuralı testleri (emülatörde)
 ```
 

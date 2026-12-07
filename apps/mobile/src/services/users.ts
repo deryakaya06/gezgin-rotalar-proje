@@ -72,3 +72,12 @@ export async function fetchFollowList(
     .filter((p) => p.exists())
     .map((p) => ({ id: p.id, ...(p.data() as UserProfile) }));
 }
+
+/** Verilen id'lerdeki kullanıcıların profilleri; silinmiş olanlar atlanır. */
+/** Verilen kimliklerin profilleri; silinmiş hesaplar atlanır. */
+export async function fetchUsers(ids: string[]): Promise<WithId<UserProfile>[]> {
+  const profiles = await Promise.all(ids.map((id) => getDoc(doc(db, COLLECTIONS.users, id))));
+  return profiles
+    .filter((p) => p.exists())
+    .map((p) => ({ id: p.id, ...(p.data() as UserProfile) }));
+}

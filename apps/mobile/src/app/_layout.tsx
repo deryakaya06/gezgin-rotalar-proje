@@ -80,6 +80,7 @@ function RootNavigator() {
           <Stack.Screen name="location/[id]" />
           <Stack.Screen name="calendar" />
           <Stack.Screen name="plan-trip" />
+          <Stack.Screen name="recommendations" />
           <Stack.Screen name="leaderboard" />
           <Stack.Screen name="user/[id]" />
           <Stack.Screen name="search" />
