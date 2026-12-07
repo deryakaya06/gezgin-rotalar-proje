@@ -53,7 +53,7 @@ export function ProfileSummary({
         </View>
         <ThemedText type="heading">{profile?.displayName ?? 'Yükleniyor...'}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {profile?.accountType === 'couple' ? '💑 Çift Hesabı' : '👥 Arkadaş Grubu Hesabı'}
+          {profile?.accountType === 'couple' ? 'Çift Hesabı' : 'Arkadaş Grubu Hesabı'}
         </ThemedText>
         <View style={styles.followRow}>
           <Pressable
