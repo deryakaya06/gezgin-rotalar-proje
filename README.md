@@ -14,6 +14,7 @@
 | 5 | Sosyal Akış ve Admin Paneli | [docs/sprint-5.md](docs/sprint-5.md) |
 | 6 | Takvim, Rotalar ve Moderasyon | [docs/sprint-6.md](docs/sprint-6.md) |
 | + | Makine Öğrenmesi: öneri motoru | [docs/makine-ogrenmesi.md](docs/makine-ogrenmesi.md) |
+| + | Gezi sohbeti, anketler ve istatistikler | [docs/ek-ozellikler.md](docs/ek-ozellikler.md) |
 
 ## Özellikler
 
@@ -67,6 +68,12 @@
 - Sinyal ağırlıklarını öğrenen lojistik regresyon; "Bunu önerme" ile kişiselleştirme
 - Keşfet'te **Sana Özel**, strateji seçenekleri, isabet@5 ile strateji karşılaştırması
 - Takip Edilenler'de "Tanıyor olabileceğin gezginler"
+
+**Ek özellikler**
+
+- Geziye takip edilenleri davet etme; kabul, reddetme, ayrılma
+- Katılımcılara özel gezi sohbeti ve anketler (oy sayaçları kurallarla korunur)
+- İstatistiklerim: aylık, kategori, ilçe ve gün dağılımı, en uzun seri, modelin zevk profili
 
 ## Yapı
 

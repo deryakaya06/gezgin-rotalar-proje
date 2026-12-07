@@ -24,6 +24,15 @@ export const REPORT_REASONS = {
 /** Bir gezi planındaki en fazla durak; firestore.rules aynı sınırı uygular. */
 export const MAX_TRIP_STOPS = 10;
 
+/** Bir geziye davet edilebilecek en fazla kişi (davetli + katılan); firestore.rules aynı sınırı uygular. */
+export const MAX_TRIP_INVITES = 5;
+
+/** Gezi sohbeti mesaj uzunluğu sınırı; firestore.rules aynı sınırı uygular. */
+export const MAX_MESSAGE_LENGTH = 500;
+
+/** Bir gezi anketindeki en fazla şık; firestore.rules aynı sınırı uygular. */
+export const MAX_POLL_OPTIONS = 4;
+
 /**
  * Check-in fotoğrafları Cloudinary'de tutulur (Firebase Storage Spark planında yok).
  * İkisi de gizli değildir: imzasız yükleme ayarı istemcide bulunmak zorundadır.

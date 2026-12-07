@@ -89,8 +89,13 @@ export type CheckIn = {
 
 export type WithId<T> = T & { id: string };
 
-/** planned_trips/{id} — yalnızca sahibi görür. date "2026-11-23" biçiminde. */
+/**
+ * planned_trips/{id} — sahibi, davet edilenler ve katılanlar görür. date "2026-11-23" biçiminde.
+ * Davet akışı: sahibi plan oluştururken takip ettiklerini invitedIds'e yazar; davetli kabul
+ * edince kendini invitedIds'den memberIds'e taşır, reddedince yalnızca invitedIds'den çıkar.
+ */
 export type PlannedTrip = {
+  /** Planın sahibi. */
   userId: string;
   title: string;
   date: string;
@@ -98,6 +103,30 @@ export type PlannedTrip = {
   locationIds: string[];
   locationNames: string[];
   note: string;
+  /** Yanıt bekleyen davetliler (eski planlarda yok). */
+  invitedIds?: string[];
+  /** Daveti kabul edenler (sahibi dahil değil). */
+  memberIds?: string[];
+  createdAt: FirestoreTimestamp | null;
+};
+
+/** planned_trips/{tripId}/messages/{id} — gezi sohbeti; yalnızca sahibi ve katılanlar görür. */
+export type TripMessage = {
+  userId: string;
+  userName: string;
+  text: string;
+  createdAt: FirestoreTimestamp | null;
+};
+
+/**
+ * planned_trips/{tripId}/polls/{id} — gezi anketi. counts[i], options[i] şıkkının oy sayısıdır;
+ * oylar polls/{id}/votes/{uid} altında ve sayaçla aynı batch'te yazılır.
+ */
+export type TripPoll = {
+  question: string;
+  options: string[];
+  counts: number[];
+  createdBy: string;
   createdAt: FirestoreTimestamp | null;
 };
 

@@ -3,7 +3,13 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { MAX_TRIP_STOPS, type Location, type WithId } from '@repo/shared';
+import {
+  MAX_TRIP_INVITES,
+  MAX_TRIP_STOPS,
+  type Location,
+  type UserProfile,
+  type WithId,
+} from '@repo/shared';
 
 import { ThemedCalendar } from '@/components/themed-calendar';
 import { ThemedText } from '@/components/themed-text';
@@ -11,6 +17,7 @@ import { ThemedView } from '@/components/themed-view';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Chip } from '@/components/ui/chip';
 import { TextField } from '@/components/ui/text-field';
 import { ContentColumn, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
@@ -18,6 +25,7 @@ import { useScrollToInput } from '@/hooks/use-scroll-to-input';
 import { useTheme } from '@/hooks/use-theme';
 import { fetchLocations, filterLocations } from '@/services/locations';
 import { createPlannedTrip } from '@/services/trips';
+import { fetchFollowList } from '@/services/users';
 import { dayKey } from '@/utils/route';
 
 const VISIBLE_RESULTS = 6;
@@ -36,6 +44,8 @@ export default function PlanTripScreen() {
   const [search, setSearch] = useState('');
   const [locations, setLocations] = useState<WithId<Location>[]>([]);
   const [selected, setSelected] = useState<WithId<Location>[]>([]);
+  const [following, setFollowing] = useState<WithId<UserProfile>[]>([]);
+  const [invitedIds, setInvitedIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -44,6 +54,39 @@ export default function PlanTripScreen() {
       .then(setLocations)
       .catch((e: Error) => setError('Mekanlar yüklenemedi: ' + e.message));
   }, []);
+
+  const uid = user?.uid;
+  useEffect(() => {
+    if (!uid) return;
+    fetchFollowList(uid, 'following')
+      .then(setFollowing)
+      .catch((e: Error) => console.log('Takip listesi alınamadı:', e.message));
+  }, [uid]);
+
+  function toggleInvite(id: string) {
+    setInvitedIds((prev) =>
+      prev.includes(id)
+        ? prev.filter((value) => value !== id)
+        : prev.length < MAX_TRIP_INVITES
+          ? [...prev, id]
+          : prev
+    );
+  }
+
+  function changeStops(update: (prev: WithId<Location>[]) => WithId<Location>[]) {
+    setSelected(update);
+  }
+
+  function move(index: number, delta: number) {
+    changeStops((prev) => {
+      const next = [...prev];
+      const target = index + delta;
+      if (target < 0 || target >= next.length) return prev;
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
 
   const results = useMemo(
     () =>
@@ -61,13 +104,17 @@ export default function PlanTripScreen() {
     setSaving(true);
     setError('');
     try {
-      await createPlannedTrip(user.uid, {
-        title: cleanTitle,
-        date,
-        locationIds: selected.map((l) => l.id),
-        locationNames: selected.map((l) => l.name),
-        note: note.trim(),
-      });
+      await createPlannedTrip(
+        user.uid,
+        {
+          title: cleanTitle,
+          date,
+          locationIds: selected.map((l) => l.id),
+          locationNames: selected.map((l) => l.name),
+          note: note.trim(),
+        },
+        invitedIds
+      );
       if (router.canGoBack()) router.back();
       else router.replace('/calendar');
     } catch (e) {
@@ -105,11 +152,31 @@ export default function PlanTripScreen() {
                 {index + 1}
               </ThemedText>
               <ThemedText style={styles.rowText}>{location.name}</ThemedText>
+              {index > 0 ? (
+                <Pressable
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${location.name} durağını yukarı taşı`}
+                  onPress={() => move(index, -1)}
+                >
+                  <Ionicons name="chevron-up" size={20} color={theme.textSecondary} />
+                </Pressable>
+              ) : null}
+              {index < selected.length - 1 ? (
+                <Pressable
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${location.name} durağını aşağı taşı`}
+                  onPress={() => move(index, 1)}
+                >
+                  <Ionicons name="chevron-down" size={20} color={theme.textSecondary} />
+                </Pressable>
+              ) : null}
               <Pressable
                 hitSlop={10}
                 accessibilityRole="button"
                 accessibilityLabel={`${location.name} durağını çıkar`}
-                onPress={() => setSelected((prev) => prev.filter((l) => l.id !== location.id))}
+                onPress={() => changeStops((prev) => prev.filter((l) => l.id !== location.id))}
               >
                 <Ionicons name="close" size={20} color={theme.textSecondary} />
               </Pressable>
@@ -129,7 +196,7 @@ export default function PlanTripScreen() {
                   key={location.id}
                   accessibilityRole="button"
                   accessibilityLabel={`${location.name} durağını ekle`}
-                  onPress={() => setSelected((prev) => [...prev, location])}
+                  onPress={() => changeStops((prev) => [...prev, location])}
                   style={({ pressed }) => [
                     styles.result,
                     { borderColor: theme.border },
@@ -149,6 +216,32 @@ export default function PlanTripScreen() {
               ))}
             </>
           ) : null}
+
+          <>
+              <ThemedText type="defaultSemiBold">
+                Davet et ({invitedIds.length}/{MAX_TRIP_INVITES})
+              </ThemedText>
+              <ThemedText type="caption" themeColor="textSecondary">
+                Davet, kişinin takviminde görünür; kabul edenler planı kendi takviminde görür ve gezi sohbetine katılır.
+              </ThemedText>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+                {following.map((person) => (
+                  <Chip
+                    key={person.id}
+                    label={person.displayName}
+                    selected={invitedIds.includes(person.id)}
+                    onPress={() => toggleInvite(person.id)}
+                  />
+                ))}
+              </ScrollView>
+              {following.length === 0 ? (
+                <Pressable onPress={() => router.push('/search')} accessibilityRole="button">
+                  <ThemedText type="small" style={{ color: theme.primary }}>
+                    Davet edebilmek için önce birilerini takip et → Gezgin ara
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+          </>
 
           <TextField
             placeholder="Not (isteğe bağlı)"
@@ -191,4 +284,5 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.7 },
   note: { minHeight: 80, textAlignVertical: 'top' },
+  chips: { gap: Spacing.two },
 });

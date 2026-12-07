@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, useColorScheme, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useColorScheme, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -48,13 +48,50 @@ export default function ProfileScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         <ScrollView contentContainerStyle={styles.content}>
-          <ThemedText type="subtitle">Profil</ThemedText>
+          <View style={styles.titleRow}>
+            <ThemedText type="subtitle" style={styles.title}>
+              Profil
+            </ThemedText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Lider tablosu"
+              hitSlop={6}
+              onPress={() => router.push('/leaderboard')}
+              style={({ pressed }) => [
+                styles.headerButton,
+                { backgroundColor: theme.backgroundElement },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Ionicons name="trophy-outline" size={20} color={theme.text} />
+            </Pressable>
+          </View>
 
           <ProfileSummary uid={user?.uid} profile={profile}>
             <View style={styles.searchWrap}>
               <Button title="Gezgin Ara" variant="outline" onPress={() => router.push('/search')} />
             </View>
           </ProfileSummary>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="İstatistiklerim: ziyaretlerin, grafikler ve zevk profilin"
+            onPress={() => router.push('/stats')}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Card style={styles.statsLink}>
+              <View style={[styles.statsIcon, { backgroundColor: theme.primarySoft }]}>
+                <Ionicons name="bar-chart-outline" size={22} color={theme.primary} />
+              </View>
+              <View style={styles.statsText}>
+                <ThemedText type="defaultSemiBold">İstatistiklerim</ThemedText>
+                <ThemedText type="caption" themeColor="textSecondary">
+                  Ziyaretlerin, grafikler ve zevk profilin
+                </ThemedText>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
+            </Card>
+          </Pressable>
 
           <Card style={styles.rows}>
             {rows.map((row, index) => (
@@ -73,7 +110,6 @@ export default function ProfileScreen() {
             ))}
           </Card>
 
-          <Button title="Lider Tablosunu Gör" onPress={() => router.push('/leaderboard')} />
           <Button title="Çıkış Yap" variant="outline" onPress={handleLogout} />
         </ScrollView>
       </SafeAreaView>
@@ -90,6 +126,13 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.five,
     gap: Spacing.four,
   },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  title: { flex: 1 },
+  headerButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.6 },
+  statsLink: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  statsIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  statsText: { flex: 1, gap: 2 },
   searchWrap: { alignSelf: 'stretch', marginTop: Spacing.three },
   rows: { paddingVertical: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.three },

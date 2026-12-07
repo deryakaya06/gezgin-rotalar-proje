@@ -6,6 +6,8 @@ import { after, before, describe, test } from 'node:test';
 import { deleteApp, initializeApp } from 'firebase/app';
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth';
 import {
+  arrayRemove,
+  arrayUnion,
   collection,
   connectFirestoreEmulator,
   deleteDoc,
@@ -606,5 +608,255 @@ describe('şikâyet ve moderasyon', () => {
     const { lastCheckInId } = await profileOf(bob);
     await assert.rejects(removeBatch(admin, bob.uid, lastCheckInId, POINTS + 5));
     await assert.rejects(removeBatch(alice, bob.uid, lastCheckInId, POINTS));
+  });
+});
+
+describe('gezi davetleri', () => {
+  const tripData = (uid, invitedIds, overrides = {}) => ({
+    userId: uid, title: 'Boğaz turu', date: '2026-12-20', locationIds: ['galata'],
+    locationNames: ['Galata Kulesi'], note: '', invitedIds, memberIds: [], createdAt: serverTimestamp(),
+    ...overrides,
+  });
+
+  /** apps/mobile/src/services/trips.ts createPlannedTrip ile aynı yazma. */
+  async function createTrip(owner, invitedIds, overrides = {}) {
+    const ref = doc(collection(owner.db, 'planned_trips'));
+    await setDoc(ref, tripData(owner.uid, invitedIds, overrides));
+    return ref.id;
+  }
+
+  /** respondToTripInvite ile aynı güncelleme. */
+  const respond = (user, tripId, accept) =>
+    updateDoc(doc(user.db, 'planned_trips', tripId), {
+      invitedIds: arrayRemove(user.uid),
+      ...(accept ? { memberIds: arrayUnion(user.uid) } : {}),
+    });
+
+  async function ownerWithFriends(count) {
+    const owner = await newUser('owner');
+    const friends = [];
+    for (let i = 0; i < count; i++) {
+      const friend = await newUser(`friend${i}`);
+      await followBatch(owner, friend.uid);
+      friends.push(friend);
+    }
+    return { owner, friends };
+  }
+
+  test('takip edilen kişiler davet edilir; davetli planı görür, başkası göremez', async () => {
+    const { owner, friends: [ayse, can] } = await ownerWithFriends(2);
+    const stranger = await newUser('stranger');
+    const tripId = await createTrip(owner, [ayse.uid, can.uid]);
+    assert.equal((await getDoc(doc(ayse.db, 'planned_trips', tripId))).data().title, 'Boğaz turu');
+    const invites = await getDocs(
+      query(collection(ayse.db, 'planned_trips'), where('invitedIds', 'array-contains', ayse.uid))
+    );
+    assert.equal(invites.size, 1);
+    await assert.rejects(getDoc(doc(stranger.db, 'planned_trips', tripId)));
+  });
+
+  test('en fazla 5 kişi davet edilebilir', async () => {
+    const { owner, friends } = await ownerWithFriends(6);
+    await createTrip(owner, friends.slice(0, 5).map((f) => f.uid));
+    await assert.rejects(createTrip(owner, friends.map((f) => f.uid)), '6 davetli');
+  });
+
+  test('takip edilmeyen, kendisi, tekrarlanan davetli veya hazır katılımcı reddedilir', async () => {
+    const { owner, friends: [ayse] } = await ownerWithFriends(1);
+    const stranger = await newUser('stranger');
+    await assert.rejects(createTrip(owner, [stranger.uid]), 'takip edilmiyor');
+    await assert.rejects(createTrip(owner, [owner.uid]), 'kendisi');
+    await assert.rejects(createTrip(owner, [ayse.uid, ayse.uid]), 'tekrar');
+    await assert.rejects(createTrip(owner, [], { memberIds: [ayse.uid] }), 'hazır katılımcı');
+  });
+
+  test('davetli kabul eder: katılanlara geçer ve planı katıldıkları arasında görür', async () => {
+    const { owner, friends: [ayse, can] } = await ownerWithFriends(2);
+    const tripId = await createTrip(owner, [ayse.uid, can.uid]);
+    await respond(ayse, tripId, true);
+    const data = (await getDoc(doc(owner.db, 'planned_trips', tripId))).data();
+    assert.deepEqual(data.memberIds, [ayse.uid]);
+    assert.deepEqual(data.invitedIds, [can.uid]);
+    const joined = await getDocs(
+      query(collection(ayse.db, 'planned_trips'), where('memberIds', 'array-contains', ayse.uid))
+    );
+    assert.equal(joined.size, 1);
+  });
+
+  test('reddeden yalnızca davetliler listesinden çıkar ve planı artık göremez', async () => {
+    const { owner, friends: [ayse] } = await ownerWithFriends(1);
+    const tripId = await createTrip(owner, [ayse.uid]);
+    await respond(ayse, tripId, false);
+    const data = (await getDoc(doc(owner.db, 'planned_trips', tripId))).data();
+    assert.deepEqual(data.invitedIds, []);
+    assert.deepEqual(data.memberIds, []);
+    await assert.rejects(getDoc(doc(ayse.db, 'planned_trips', tripId)));
+  });
+
+  test('davetsiz kişi katılamaz, davetli başkasını ekleyemez veya başkasının davetini silemez', async () => {
+    const { owner, friends: [ayse, can] } = await ownerWithFriends(2);
+    const stranger = await newUser('stranger');
+    const tripId = await createTrip(owner, [ayse.uid, can.uid]);
+    await assert.rejects(updateDoc(doc(stranger.db, 'planned_trips', tripId), { memberIds: arrayUnion(stranger.uid) }));
+    await assert.rejects(
+      updateDoc(doc(ayse.db, 'planned_trips', tripId), {
+        invitedIds: arrayRemove(ayse.uid),
+        memberIds: arrayUnion(ayse.uid, stranger.uid),
+      })
+    );
+    await assert.rejects(updateDoc(doc(ayse.db, 'planned_trips', tripId), { invitedIds: arrayRemove(can.uid) }));
+    await assert.rejects(
+      updateDoc(doc(ayse.db, 'planned_trips', tripId), { invitedIds: arrayRemove(ayse.uid), title: 'Benim' })
+    );
+  });
+
+  test('katılan ayrılabilir, başkasını çıkaramaz', async () => {
+    const { owner, friends: [ayse, can] } = await ownerWithFriends(2);
+    const tripId = await createTrip(owner, [ayse.uid, can.uid]);
+    await respond(ayse, tripId, true);
+    await respond(can, tripId, true);
+    await assert.rejects(updateDoc(doc(ayse.db, 'planned_trips', tripId), { memberIds: arrayRemove(can.uid) }));
+    await updateDoc(doc(ayse.db, 'planned_trips', tripId), { memberIds: arrayRemove(ayse.uid) });
+    assert.deepEqual((await getDoc(doc(owner.db, 'planned_trips', tripId))).data().memberIds, [can.uid]);
+  });
+});
+
+describe('gezi sohbeti ve anketler', () => {
+  /** Sahibi, kabul etmiş bir katılımcı, bekleyen bir davetli ve bir yabancı. */
+  async function tripWithPeople() {
+    const owner = await newUser('owner');
+    const member = await newUser('member');
+    const pending = await newUser('pending');
+    const stranger = await newUser('stranger');
+    await followBatch(owner, member.uid);
+    await followBatch(owner, pending.uid);
+    const ref = doc(collection(owner.db, 'planned_trips'));
+    await setDoc(ref, {
+      userId: owner.uid, title: 'Tur', date: '2026-12-20', locationIds: ['galata'], locationNames: ['Galata Kulesi'],
+      note: '', invitedIds: [member.uid, pending.uid], memberIds: [], createdAt: serverTimestamp(),
+    });
+    await updateDoc(doc(member.db, 'planned_trips', ref.id), {
+      invitedIds: arrayRemove(member.uid),
+      memberIds: arrayUnion(member.uid),
+    });
+    return { owner, member, pending, stranger, tripId: ref.id };
+  }
+
+  const message = (user, name, text = 'Saat kaçta buluşuyoruz?') => ({
+    userId: user.uid, userName: name, text, createdAt: serverTimestamp(),
+  });
+  const send = (user, tripId, data) => setDoc(doc(collection(user.db, 'planned_trips', tripId, 'messages')), data);
+
+  test('sahibi ve katılan yazar ve okur; bekleyen davetli ve yabancı okuyamaz, yazamaz', async () => {
+    const { owner, member, pending, stranger, tripId } = await tripWithPeople();
+    await send(owner, tripId, message(owner, 'owner'));
+    await send(member, tripId, message(member, 'member'));
+    const list = await getDocs(query(collection(member.db, 'planned_trips', tripId, 'messages'), orderBy('createdAt')));
+    assert.equal(list.size, 2);
+    await assert.rejects(getDocs(collection(pending.db, 'planned_trips', tripId, 'messages')), 'bekleyen okuyamaz');
+    await assert.rejects(getDocs(collection(stranger.db, 'planned_trips', tripId, 'messages')), 'yabancı okuyamaz');
+    await assert.rejects(send(pending, tripId, message(pending, 'pending')), 'bekleyen yazamaz');
+    await assert.rejects(send(stranger, tripId, message(stranger, 'stranger')), 'yabancı yazamaz');
+  });
+
+  test('başkası adına, boş veya uzun mesaj reddedilir; mesajı yalnızca yazan siler', async () => {
+    const { owner, member, tripId } = await tripWithPeople();
+    await assert.rejects(send(member, tripId, message(member, 'owner')), 'sahte ad');
+    await assert.rejects(send(member, tripId, { ...message(member, 'member'), userId: owner.uid }), 'başkası adına');
+    await assert.rejects(send(member, tripId, message(member, 'member', '  ')), 'boş');
+    await assert.rejects(send(member, tripId, message(member, 'member', 'x'.repeat(501))), 'uzun');
+    const ref = doc(collection(member.db, 'planned_trips', tripId, 'messages'));
+    await setDoc(ref, message(member, 'member'));
+    await assert.rejects(writeBatch(owner.db).delete(doc(owner.db, ref.path)).commit(), 'sahibi bile silemez');
+    await writeBatch(member.db).delete(ref).commit();
+  });
+
+  test('plandan ayrılan sohbeti artık okuyamaz', async () => {
+    const { member, tripId } = await tripWithPeople();
+    await updateDoc(doc(member.db, 'planned_trips', tripId), { memberIds: arrayRemove(member.uid) });
+    await assert.rejects(getDocs(collection(member.db, 'planned_trips', tripId, 'messages')));
+  });
+
+  const pollData = (user, options = ['Cumartesi', 'Pazar']) => ({
+    question: 'Hangi gün gidelim?', options, counts: options.map(() => 0), createdBy: user.uid,
+    createdAt: serverTimestamp(),
+  });
+
+  async function createPoll(user, tripId, options) {
+    const ref = doc(collection(user.db, 'planned_trips', tripId, 'polls'));
+    await setDoc(ref, pollData(user, options));
+    return ref.id;
+  }
+
+  /** apps/mobile/src/services/polls.ts vote/unvote ile aynı batch. */
+  function vote(user, tripId, pollId, option, size = 2, { remove = false, counts } = {}) {
+    const batch = writeBatch(user.db);
+    const pollRef = doc(user.db, 'planned_trips', tripId, 'polls', pollId);
+    const voteRef = doc(user.db, 'planned_trips', tripId, 'polls', pollId, 'votes', user.uid);
+    if (remove) batch.delete(voteRef);
+    else batch.set(voteRef, { option, createdAt: serverTimestamp() });
+    batch.update(pollRef, { counts: counts ?? Array.from({ length: size }, (_, i) => increment(0)) });
+    return { batch, pollRef };
+  }
+
+  async function castVote(user, tripId, pollId, option, before, { remove = false } = {}) {
+    const after = before.map((c, i) => c + (i === option ? (remove ? -1 : 1) : 0));
+    const { batch } = vote(user, tripId, pollId, option, before.length, { remove, counts: after });
+    await batch.commit();
+    return after;
+  }
+
+  test('katılımcılar anket açar; geçersiz anket reddedilir; yabancı açamaz', async () => {
+    const { owner, member, stranger, tripId } = await tripWithPeople();
+    await createPoll(member, tripId);
+    await createPoll(owner, tripId, ['A', 'B', 'C', 'D']);
+    await assert.rejects(createPoll(stranger, tripId), 'yabancı');
+    await assert.rejects(createPoll(owner, tripId, ['Tek']), 'tek şık');
+    await assert.rejects(createPoll(owner, tripId, ['A', 'B', 'C', 'D', 'E']), '5 şık');
+    await assert.rejects(createPoll(owner, tripId, ['A', 'A']), 'tekrar');
+    const ref = doc(collection(owner.db, 'planned_trips', tripId, 'polls'));
+    await assert.rejects(setDoc(ref, { ...pollData(owner), counts: [5, 0] }), 'hazır oy');
+  });
+
+  test('oy ver, geri al, yeniden ver: sayaç tutarlı kalır', async () => {
+    const { owner, member, tripId } = await tripWithPeople();
+    const pollId = await createPoll(owner, tripId);
+    let counts = await castVote(member, tripId, pollId, 1, [0, 0]);
+    counts = await castVote(owner, tripId, pollId, 1, counts);
+    assert.deepEqual((await getDoc(doc(owner.db, 'planned_trips', tripId, 'polls', pollId))).data().counts, [0, 2]);
+    counts = await castVote(member, tripId, pollId, 1, counts, { remove: true });
+    counts = await castVote(member, tripId, pollId, 0, counts);
+    assert.deepEqual((await getDoc(doc(owner.db, 'planned_trips', tripId, 'polls', pollId))).data().counts, [1, 1]);
+  });
+
+  test('iki kez oy, yanlış şıkka sayaç, oysuz sayaç ve yabancı oy reddedilir', async () => {
+    const { owner, member, pending, tripId } = await tripWithPeople();
+    const pollId = await createPoll(owner, tripId);
+    const counts = await castVote(member, tripId, pollId, 0, [0, 0]);
+    await assert.rejects(castVote(member, tripId, pollId, 0, counts), 'ikinci oy');
+    await assert.rejects(
+      vote(owner, tripId, pollId, 0, 2, { counts: [counts[0], counts[1] + 1] }).batch.commit(),
+      'oy 0, sayaç 1'
+    );
+    await assert.rejects(
+      updateDoc(doc(owner.db, 'planned_trips', tripId, 'polls', pollId), { counts: [counts[0] + 1, counts[1]] }),
+      'oy kaydı yok'
+    );
+    await assert.rejects(
+      vote(owner, tripId, pollId, 1, 2, { counts: [counts[0], counts[1] + 2] }).batch.commit(),
+      'iki birden'
+    );
+    await assert.rejects(castVote(pending, tripId, pollId, 1, counts), 'bekleyen davetli');
+    await assert.rejects(castVote(owner, tripId, pollId, 5, counts), 'olmayan şık');
+  });
+
+  test('anketi açan ya da plan sahibi siler, diğer katılımcı silemez', async () => {
+    const { owner, member, tripId } = await tripWithPeople();
+    const byOwner = await createPoll(owner, tripId);
+    const byMember = await createPoll(member, tripId);
+    await assert.rejects(
+      writeBatch(member.db).delete(doc(member.db, 'planned_trips', tripId, 'polls', byOwner)).commit()
+    );
+    await writeBatch(owner.db).delete(doc(owner.db, 'planned_trips', tripId, 'polls', byMember)).commit();
   });
 });

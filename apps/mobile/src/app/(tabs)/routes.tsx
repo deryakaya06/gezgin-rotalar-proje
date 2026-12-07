@@ -18,7 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FadeInItem } from '@/components/ui/motion';
 import { Tag } from '@/components/ui/tag';
-import { ContentColumn, Radius, Spacing } from '@/constants/theme';
+import { ContentColumn, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { db } from '@/firebase';
 import { useTheme } from '@/hooks/use-theme';
@@ -57,8 +57,6 @@ export default function RoutesScreen() {
     );
   }, [user]);
 
-  const totalPoints = checkIns.reduce((sum, item) => sum + (item.points ?? 0), 0);
-
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
@@ -71,25 +69,6 @@ export default function RoutesScreen() {
               <ThemedText type="subtitle" style={styles.title}>
                 Rotalarım
               </ThemedText>
-
-              <View style={styles.summaryRow}>
-                <Card style={styles.summaryBox}>
-                  <ThemedText type="subtitle" style={{ color: theme.primary }}>
-                    {checkIns.length}
-                  </ThemedText>
-                  <ThemedText type="caption" themeColor="textSecondary">
-                    Toplam Check-in
-                  </ThemedText>
-                </Card>
-                <Card style={styles.summaryBox}>
-                  <ThemedText type="subtitle" style={{ color: theme.primary }}>
-                    {totalPoints}
-                  </ThemedText>
-                  <ThemedText type="caption" themeColor="textSecondary">
-                    Kazanılan Puan
-                  </ThemedText>
-                </Card>
-              </View>
 
               <Button
                 title="Takvimim ve Gün Rotaları"
@@ -146,12 +125,6 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.four,
   },
   title: { marginBottom: Spacing.three },
-  summaryRow: {
-    flexDirection: 'row',
-    gap: Spacing.three,
-    marginBottom: Spacing.four,
-  },
-  summaryBox: { flex: 1, alignItems: 'center', borderRadius: Radius.medium },
   calendarButton: { marginBottom: Spacing.four },
   sectionTitle: { marginBottom: Spacing.three },
   list: { gap: Spacing.three, paddingBottom: Spacing.four },
