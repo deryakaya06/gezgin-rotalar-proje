@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   collection,
@@ -13,6 +14,7 @@ import { COLLECTIONS, type CheckIn, type WithId } from '@repo/shared';
 import { CheckInPhoto } from '@/components/check-in-photo';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FadeInItem } from '@/components/ui/motion';
 import { Tag } from '@/components/ui/tag';
@@ -24,6 +26,7 @@ import { formatDate } from '@/utils/format';
 
 export default function RoutesScreen() {
   const { user } = useAuth();
+  const router = useRouter();
   const theme = useTheme();
   const [checkIns, setCheckIns] = useState<WithId<CheckIn>[]>([]);
   const [loading, setLoading] = useState(true);
@@ -88,6 +91,13 @@ export default function RoutesScreen() {
                 </Card>
               </View>
 
+              <Button
+                title="Takvimim ve Gün Rotaları"
+                variant="outline"
+                onPress={() => router.push('/calendar')}
+                style={styles.calendarButton}
+              />
+
               <ThemedText type="defaultSemiBold" style={styles.sectionTitle}>
                 {"Geçmiş Check-in'ler"}
               </ThemedText>
@@ -142,6 +152,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.four,
   },
   summaryBox: { flex: 1, alignItems: 'center', borderRadius: Radius.medium },
+  calendarButton: { marginBottom: Spacing.four },
   sectionTitle: { marginBottom: Spacing.three },
   list: { gap: Spacing.three, paddingBottom: Spacing.four },
   card: { flexDirection: 'row', padding: 0, overflow: 'hidden' },

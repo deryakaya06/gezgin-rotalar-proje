@@ -2,7 +2,7 @@
 
 Çiftlerin ve arkadaş gruplarının İstanbul'da gezdikleri yerlerde check-in yapıp puan topladığı, birbirlerinin rotalarını takip ettiği mobil uygulama.
 
-**Durum:** Sprint 0, 1, 2, 3, 4 ve 5 tamamlandı.
+**Durum:** Sprint 0–6 tamamlandı.
 
 | Sprint | Konu | Rapor |
 |---|---|---|
@@ -12,6 +12,7 @@
 | 3 | Keşfet, Mekanlar ve Harita | [docs/sprint-3.md](docs/sprint-3.md) |
 | 4 | Check-in ve Oyunlaştırma | [docs/sprint-4.md](docs/sprint-4.md) |
 | 5 | Sosyal Akış ve Admin Paneli | [docs/sprint-5.md](docs/sprint-5.md) |
+| 6 | Takvim, Rotalar ve Moderasyon | [docs/sprint-6.md](docs/sprint-6.md) |
 
 ## Özellikler
 
@@ -52,12 +53,19 @@
 - Paylaşımları beğenme; beğeni sayacı kurallarla korunur
 - Admin paneli: mekan ekleme, düzenleme, silme, sponsorlu işaretleme, kapak fotoğrafı yükleme
 
+**Sprint 6**
+
+- Takvim: check-in ve plan yapılan günler işaretli
+- Günün rotası haritada sırayla çizilir; takip edilenlerin rotaları farklı renklerle eklenebilir
+- Gezi planlama (tarih, en fazla 10 durak, not)
+- Paylaşım şikâyet etme; admin panelde şikâyetler, paylaşım kaldırma ve sponsor istatistikleri
+
 ## Yapı
 
 | Klasör | İçerik |
 |---|---|
 | `apps/mobile` | Expo / React Native uygulaması (Expo Router) |
-| `apps/web` | Admin paneli (Next.js): mekan yönetimi |
+| `apps/web` | Admin paneli (Next.js): mekanlar, şikâyetler, sponsor istatistikleri |
 | `packages/shared` | Mobil ve web'in ortak Firestore tipleri ve sabitleri |
 | `packages/ui`, `packages/eslint-config`, `packages/typescript-config` | Ortak paketler (Turborepo) |
 | `firestore.rules`, `firestore-tests` | Güvenlik kuralları ve emülatör testleri |

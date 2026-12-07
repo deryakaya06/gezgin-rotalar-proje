@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Proje Spark (ücretsiz) planında, Cloud Functions yok. Puan güncellemelerini istemci tek bir
 // batch içinde yapar; kurallar getAfter/existsAfter ile batch'in tutarlı olduğunu doğrular.
-// Sprint 5: kullanıcı profilleri, takip sistemi, mekanlar, check-in, puanlar ve beğeniler. Kuralı olmayan her koleksiyon varsayılan olarak kapalıdır.
+// Sprint 6: kullanıcı profilleri, takip, mekanlar, check-in, puanlar, beğeniler, gezi planları ve moderasyon. Kuralı olmayan her koleksiyon varsayılan olarak kapalıdır.
 // Takipçi/takip sayıları alan olarak tutulmaz, count() sorgusuyla hesaplanır.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -121,6 +121,21 @@ service cloud.firestore {
         || (data.searchName is string && data.searchName.size() <= 60);
     }
 
+    // Admin şikâyet edilen check-in'i kaldırırken aynı batch'te sahibinin puanı ve
+    // ziyaret sayısı geri alınır.
+    function isCheckInDeletionUpdate(uid) {
+      let after = request.resource.data;
+      let id = after.lastDeletedCheckInId;
+      let checkIn = get(checkInPath(id)).data;
+      return after.diff(resource.data).affectedKeys().hasOnly(['totalPoints', 'visitCount', 'lastDeletedCheckInId'])
+        && id is string
+        && exists(checkInPath(id))
+        && !existsAfter(checkInPath(id))
+        && checkIn.userId == uid
+        && after.totalPoints == resource.data.totalPoints - checkIn.get('points', 0)
+        && after.visitCount == resource.data.visitCount - 1;
+    }
+
     // users/{uid}: herkese açık profil. E-posta burada tutulmaz (Firebase Auth'ta kalır).
     match /users/{uid} {
       allow read: if signedIn();
@@ -143,7 +158,9 @@ service cloud.firestore {
           && validProfileFields(request.resource.data)
         )
         || isCheckInCounterUpdate(uid)
-      );
+      )
+      // Admin, şikâyet edilen check-in'i kaldırırken sahibinin puanını geri alır.
+      || (isAdmin() && isCheckInDeletionUpdate(uid));
 
       allow delete: if false;
 
@@ -193,6 +210,47 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Gezi planları özeldir; yalnızca sahibi görür, oluşturur ve siler.
+    match /planned_trips/{tripId} {
+      allow read, delete: if signedIn() && resource.data.userId == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'userId', 'title', 'date', 'locationIds', 'locationNames', 'note', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'userId', 'title', 'date', 'locationIds', 'locationNames', 'note', 'createdAt'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 2
+        && request.resource.data.title.size() <= 80
+        && request.resource.data.date is string
+        && request.resource.data.date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.locationIds is list
+        && request.resource.data.locationIds.size() >= 1
+        && request.resource.data.locationIds.size() <= 10
+        && request.resource.data.locationNames is list
+        && request.resource.data.locationNames.size() == request.resource.data.locationIds.size()
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 500
+        && request.resource.data.createdAt == request.time;
+    }
+
+    // Kişi bir paylaşımı bir kez şikâyet eder (id: checkInId_uid); şikâyetleri yalnızca admin görür.
+    match /reports/{reportId} {
+      allow read, delete: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['reporterId', 'checkInId', 'reason', 'createdAt'])
+        && request.resource.data.keys().hasAll(['reporterId', 'checkInId', 'reason', 'createdAt'])
+        && request.resource.data.reporterId == request.auth.uid
+        && request.resource.data.checkInId is string
+        && reportId == request.resource.data.checkInId + '_' + request.auth.uid
+        && request.resource.data.reason in ['spam', 'inappropriate', 'fake', 'other']
+        && request.resource.data.createdAt == request.time
+        && exists(checkInPath(request.resource.data.checkInId))
+        && get(checkInPath(request.resource.data.checkInId)).data.userId != request.auth.uid;
+    }
+
     match /check_ins/{checkInId} {
       allow read: if signedIn();
 
@@ -237,8 +295,10 @@ service cloud.firestore {
           )
         );
 
-      // Check-in'ler bu sürümde silinemez.
-      allow delete: if false;
+      // Yalnızca admin (şikâyet üzerine) silebilir; aynı batch'te sahibinin puanı ve
+      // ziyaret sayısı geri alınmalıdır (users kuralındaki isCheckInDeletionUpdate).
+      allow delete: if isAdmin()
+        && getAfter(userPath(resource.data.userId)).data.get('lastDeletedCheckInId', '') == checkInId;
 
       // check_ins/{id}/likes/{uid}: kullanıcı yalnızca kendi beğenisini ekler/siler;
       // sayaç aynı batch'te güncellenmelidir.

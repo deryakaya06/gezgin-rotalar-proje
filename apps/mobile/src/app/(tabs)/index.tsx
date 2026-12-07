@@ -19,6 +19,7 @@ import { COLLECTIONS, type CheckIn, type UserProfile } from '@repo/shared';
 import { Avatar } from '@/components/avatar';
 import { CheckInPhoto } from '@/components/check-in-photo';
 import { LikeButton } from '@/components/like-button';
+import { ReportCheckInButton } from '@/components/report-check-in-button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Card } from '@/components/ui/card';
@@ -239,6 +240,7 @@ export default function HomeScreen() {
                       </ThemedText>
                     </View>
                   </Pressable>
+                  <ReportCheckInButton checkIn={item} />
                 </View>
 
                 <Tag label={item.locationName} tone="accent" />
