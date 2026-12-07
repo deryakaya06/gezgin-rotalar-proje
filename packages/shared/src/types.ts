@@ -83,6 +83,8 @@ export type CheckIn = {
   /** Cloudinary'deki fotoğrafın adresi (https://res.cloudinary.com/...). */
   photoUrl?: string;
   createdAt: FirestoreTimestamp | null;
+  /** Beğeni sayısı; check_ins/{id}/likes alt koleksiyonuyla aynı batch'te güncellenir. */
+  likeCount?: number;
 };
 
 export type WithId<T> = T & { id: string };

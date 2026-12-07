@@ -1,4 +1,12 @@
 import type { Metadata } from 'next';
+import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google';
+
+import { AdminAuthProvider } from '@/lib/admin-auth';
+
+import './globals.css';
+
+const sans = IBM_Plex_Sans({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '600'], variable: '--font-sans' });
+const mono = IBM_Plex_Mono({ subsets: ['latin', 'latin-ext'], weight: ['400', '500'], variable: '--font-mono' });
 
 export const metadata: Metadata = {
   title: 'Gezgin Rotalar Yönetim',
@@ -8,19 +16,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="tr">
-      <body
-        style={{
-          margin: 0,
-          minHeight: '100vh',
-          display: 'grid',
-          placeItems: 'center',
-          fontFamily: 'system-ui, sans-serif',
-          background: '#F6F2EA',
-          color: '#1E2A25',
-        }}
-      >
-        {children}
+    <html lang="tr" className={`${sans.variable} ${mono.variable}`}>
+      <body>
+        <AdminAuthProvider>{children}</AdminAuthProvider>
       </body>
     </html>
   );

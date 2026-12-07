@@ -2,7 +2,7 @@
 
 Çiftlerin ve arkadaş gruplarının İstanbul'da gezdikleri yerlerde check-in yapıp puan topladığı, birbirlerinin rotalarını takip ettiği mobil uygulama.
 
-**Durum:** Sprint 0, 1, 2, 3 ve 4 tamamlandı.
+**Durum:** Sprint 0, 1, 2, 3, 4 ve 5 tamamlandı.
 
 | Sprint | Konu | Rapor |
 |---|---|---|
@@ -11,6 +11,7 @@
 | 2 | Profil ve Takip Sistemi | [docs/sprint-2.md](docs/sprint-2.md) |
 | 3 | Keşfet, Mekanlar ve Harita | [docs/sprint-3.md](docs/sprint-3.md) |
 | 4 | Check-in ve Oyunlaştırma | [docs/sprint-4.md](docs/sprint-4.md) |
+| 5 | Sosyal Akış ve Admin Paneli | [docs/sprint-5.md](docs/sprint-5.md) |
 
 ## Özellikler
 
@@ -45,12 +46,18 @@
 - Rotalarım: geçmiş check-in'ler
 - Lider tablosu
 
+**Sprint 5**
+
+- Akış: **Keşfet** (herkes) ve **Takip Edilenler** sekmeleri
+- Paylaşımları beğenme; beğeni sayacı kurallarla korunur
+- Admin paneli: mekan ekleme, düzenleme, silme, sponsorlu işaretleme, kapak fotoğrafı yükleme
+
 ## Yapı
 
 | Klasör | İçerik |
 |---|---|
 | `apps/mobile` | Expo / React Native uygulaması (Expo Router) |
-| `apps/web` | Admin paneli iskeleti (Next.js) |
+| `apps/web` | Admin paneli (Next.js): mekan yönetimi |
 | `packages/shared` | Mobil ve web'in ortak Firestore tipleri ve sabitleri |
 | `packages/ui`, `packages/eslint-config`, `packages/typescript-config` | Ortak paketler (Turborepo) |
 | `firestore.rules`, `firestore-tests` | Güvenlik kuralları ve emülatör testleri |
@@ -74,6 +81,14 @@ Telefondaki **Expo Go** uygulamasıyla terminaldeki QR kodu okut (telefon ve bil
 npx turbo run lint check-types              # lint + tip kontrolü
 cd firestore-tests && npm install && npm test   # güvenlik kuralı testleri (emülatörde)
 ```
+
+## Admin paneli
+
+```sh
+npm run admin   # http://localhost:3001
+```
+
+Yalnızca `role: "admin"` olan hesaplar girebilir. Bir hesabı admin yapmak için Firebase Console'da o hesabın `users/{uid}` dokümanına `role` = `admin` (string) alanı eklenir; kullanıcılar bu alanı kendileri ekleyemez.
 
 ## Web sürümü
 

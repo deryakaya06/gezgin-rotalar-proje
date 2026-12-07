@@ -2,7 +2,7 @@ rules_version = '2';
 
 // Proje Spark (ücretsiz) planında, Cloud Functions yok. Puan güncellemelerini istemci tek bir
 // batch içinde yapar; kurallar getAfter/existsAfter ile batch'in tutarlı olduğunu doğrular.
-// Sprint 4: kullanıcı profilleri, takip sistemi, mekanlar, check-in ve puanlar. Kuralı olmayan her koleksiyon varsayılan olarak kapalıdır.
+// Sprint 5: kullanıcı profilleri, takip sistemi, mekanlar, check-in, puanlar ve beğeniler. Kuralı olmayan her koleksiyon varsayılan olarak kapalıdır.
 // Takipçi/takip sayıları alan olarak tutulmaz, count() sorgusuyla hesaplanır.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -46,6 +46,10 @@ service cloud.firestore {
 
     function followerPath(uid, followerId) {
       return /databases/$(database)/documents/users/$(uid)/followers/$(followerId);
+    }
+
+    function likePath(checkInId, uid) {
+      return /databases/$(database)/documents/check_ins/$(checkInId)/likes/$(uid);
     }
 
     // packages/shared/src/constants.ts içindeki Cloudinary hesabı (mekan kapak fotoğrafları).
@@ -216,8 +220,39 @@ service cloud.firestore {
         // Kullanıcının puan/ziyaret sayacı aynı batch'te artırılmalıdır.
         && getAfter(userPath(request.auth.uid)).data.lastCheckInId == checkInId;
 
-      // Check-in'ler bu sürümde değiştirilemez ve silinemez.
-      allow update, delete: if false;
+      // Tek izin verilen değişiklik beğeni sayacı: yalnızca ±1 ve aynı batch'te
+      // isteği yapanın beğeni kaydı eklenmiş/silinmiş olmalı.
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likeCount'])
+        && (
+          (
+            request.resource.data.likeCount == resource.data.get('likeCount', 0) + 1
+            && !exists(likePath(checkInId, request.auth.uid))
+            && existsAfter(likePath(checkInId, request.auth.uid))
+          )
+          || (
+            request.resource.data.likeCount == resource.data.get('likeCount', 0) - 1
+            && exists(likePath(checkInId, request.auth.uid))
+            && !existsAfter(likePath(checkInId, request.auth.uid))
+          )
+        );
+
+      // Check-in'ler bu sürümde silinemez.
+      allow delete: if false;
+
+      // check_ins/{id}/likes/{uid}: kullanıcı yalnızca kendi beğenisini ekler/siler;
+      // sayaç aynı batch'te güncellenmelidir.
+      match /likes/{likerId} {
+        allow read: if signedIn();
+        allow create: if isOwner(likerId)
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time
+          && getAfter(checkInPath(checkInId)).data.likeCount
+               == get(checkInPath(checkInId)).data.get('likeCount', 0) + 1;
+        allow delete: if isOwner(likerId)
+          && getAfter(checkInPath(checkInId)).data.likeCount
+               == get(checkInPath(checkInId)).data.get('likeCount', 0) - 1;
+      }
     }
   }
 }
