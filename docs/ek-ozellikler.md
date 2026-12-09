@@ -48,6 +48,20 @@ Profil → **İstatistiklerim**:
 - Her grafik **Tablo** seçeneğiyle tablo olarak da görülebilir (erişilebilirlik).
 - Hesaplamalar `packages/shared/src/stats.ts` içinde; Firebase'e bağımlı değil, birim testleriyle doğrulanıyor.
 
+## Gezi rotası, tahmini süre ve en iyi sıra
+
+- **Gezi Planla:** Seçilen duraklar haritada sırayla çizilir. Altında tahmini toplam süre yer alır: yolda geçen süre ile mekanlarda geçen süre ayrı yazılır.
+- **En İyi Sıraya Diz:** Durakları en kısa güzergaha göre yeniden sıralar.
+  - 12 durağa kadar Held-Karp dinamik programlamasıyla kesin en kısa sıra bulunur.
+  - Daha uzun rotalarda en yakın komşu + 2-opt kullanılır.
+  - "İlk durak sabit" seçilirse başlangıç durağı yerinde kalır.
+  - Ne kadar kısaldığı not olarak gösterilir.
+- **Gezi sayfası (Rota sekmesi):** Planın rotası haritada canlandırılır. Duraklar sırayla, aradaki geçiş süresi ve mesafeyle listelenir. Daveti bekleyenler de rotayı görür.
+- **Süre tahmini** (`packages/shared/src/route-optimizer.ts`, `estimateTrip`):
+  - 2 km'ye kadar olan ayaklar yürüyüş sayılır. Kuş uçuşu mesafe ×1,3 sokak katsayısıyla 4,5 km/sa hızda yürünür.
+  - Daha uzun ayaklar toplu taşıma sayılır: 18 km/sa, artı 10 dk bekleme.
+  - Mekanlarda geçen süre kategoriye göredir: Müze 90 dk, Tarihi 60 dk, Park 45 dk, Manzara 30 dk, Ada 180 dk vb.
+
 ## Güvenlik kuralları
 
 - **Davet:** davetli listesi en fazla 5 kişi, tekrarsız, sahibin kendisi değil ve **sahibin takip ettiği** kişiler olmalı. Plan oluşturulurken katılımcı listesi boş olmalı.

@@ -14,7 +14,7 @@
 | 5 | Sosyal Akış ve Admin Paneli | [docs/sprint-5.md](docs/sprint-5.md) |
 | 6 | Takvim, Rotalar ve Moderasyon | [docs/sprint-6.md](docs/sprint-6.md) |
 | + | Makine Öğrenmesi: öneri motoru | [docs/makine-ogrenmesi.md](docs/makine-ogrenmesi.md) |
-| + | Gezi sohbeti, anketler ve istatistikler | [docs/ek-ozellikler.md](docs/ek-ozellikler.md) |
+| + | Gezi sohbeti, anketler, istatistikler, gezi rotası ve süre tahmini | [docs/ek-ozellikler.md](docs/ek-ozellikler.md) |
 
 ## Özellikler
 
