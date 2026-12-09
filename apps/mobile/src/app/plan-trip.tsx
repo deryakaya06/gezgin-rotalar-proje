@@ -6,6 +6,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   MAX_TRIP_INVITES,
   MAX_TRIP_STOPS,
+  optimizeRoute,
+  WALKING_DETOUR,
   type Location,
   type UserProfile,
   type WithId,
@@ -14,6 +16,7 @@ import {
 import { ThemedCalendar } from '@/components/themed-calendar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { TripRoute } from '@/components/trip-route';
 import { BackButton } from '@/components/ui/back-button';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -48,6 +51,8 @@ export default function PlanTripScreen() {
   const [invitedIds, setInvitedIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [keepFirst, setKeepFirst] = useState(false);
+  const [optimizeNote, setOptimizeNote] = useState('');
 
   useEffect(() => {
     fetchLocations()
@@ -73,7 +78,11 @@ export default function PlanTripScreen() {
     );
   }
 
+  // Koordinatı olan duraklar rotaya girer; olmayanlar sırada kalır ama haritaya ve sıralamaya katılmaz.
+  const routed = selected.filter((l) => l.coordinates);
+
   function changeStops(update: (prev: WithId<Location>[]) => WithId<Location>[]) {
+    setOptimizeNote('');
     setSelected(update);
   }
 
@@ -87,6 +96,27 @@ export default function PlanTripScreen() {
     });
   }
 
+  function optimize() {
+    const withCoordinates = selected.filter((l) => l.coordinates);
+    const without = selected.filter((l) => !l.coordinates);
+    const result = optimizeRoute(
+      withCoordinates.map((l) => l.coordinates!),
+      { keepFirst: keepFirst && !!selected[0]?.coordinates }
+    );
+    setSelected([...result.order.map((i) => withCoordinates[i]), ...without]);
+    const saved = result.originalKm - result.optimizedKm;
+    // Haritadaki özetle aynı ölçek: kuş uçuşu mesafe yürüme katsayısıyla çarpılır.
+    const km = (value: number) => (value * WALKING_DETOUR).toLocaleString('tr-TR', { maximumFractionDigits: 1 });
+    setOptimizeNote(
+      saved < 0.05
+        ? 'Rota zaten en kısa sırada.'
+        : `${km(result.originalKm)} km → ${km(result.optimizedKm)} km (%${Math.round((saved / result.originalKm) * 100)} kısa). ` +
+          (result.method === 'kesin'
+            ? `Held-Karp ile bulunan en kısa sıra; sezgisel yöntem (en yakın komşu + 2-opt) ${km(result.heuristicKm)} km bulurdu.`
+            : 'En yakın komşu + 2-opt ile bulundu.') +
+          (without.length ? ` Konumu olmayan ${without.length} durak sona alındı.` : '')
+    );
+  }
 
   const results = useMemo(
     () =>
@@ -182,6 +212,22 @@ export default function PlanTripScreen() {
               </Pressable>
             </Card>
           ))}
+
+          {selected.length > 0 ? (
+            <TripRoute stops={selected}>
+              {routed.length >= 3 ? (
+                <>
+                  <View style={styles.routeActions}>
+                    <Button title="En İyi Sıraya Diz" variant="outline" size="small" onPress={optimize} />
+                    <Chip label="İlk durak sabit" selected={keepFirst} onPress={() => setKeepFirst((v) => !v)} />
+                  </View>
+                  {optimizeNote ? (
+                    <ThemedText type="caption" themeColor="textSecondary">{optimizeNote}</ThemedText>
+                  ) : null}
+                </>
+              ) : null}
+            </TripRoute>
+          ) : null}
 
           {selected.length < MAX_TRIP_STOPS ? (
             <>
@@ -285,4 +331,5 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   note: { minHeight: 80, textAlignVertical: 'top' },
   chips: { gap: Spacing.two },
+  routeActions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.two },
 });
