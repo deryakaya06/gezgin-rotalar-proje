@@ -1,37 +1,35 @@
-import { StyleSheet, useColorScheme, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { AccountType } from '@repo/shared';
 
 import { useTheme } from '@/hooks/use-theme';
 
-/**
- * Profil görseli: Instagram'daki gibi gri daire içinde sade bir siluet.
- * accountType şimdilik yalnızca erişilebilirlik etiketinde kullanılır.
- */
 export function Avatar({ accountType, size }: { accountType?: AccountType; size: number }) {
   const theme = useTheme();
-  const scheme = useColorScheme();
   const label = accountType === 'couple' ? 'Çift hesabı' : 'Arkadaş grubu';
 
   return (
     <View
       style={[
         styles.fallback,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: theme.backgroundSelected },
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: accountType === 'couple' ? theme.primarySoft : theme.accentSoft,
+        },
       ]}
       accessibilityLabel={`${label}, profil görseli`}
     >
-      {/* Siluet biraz aşağıda durur; omuzlar dairenin kenarında kesilir. */}
       <Ionicons
-        name="person"
-        size={size * 0.8}
-        color={scheme === 'dark' ? theme.placeholder : theme.background}
-        style={{ marginTop: size * 0.28 }}
+        name={accountType === 'couple' ? 'heart' : 'people'}
+        size={size * 0.54}
+        color={accountType === 'couple' ? theme.primary : theme.accent}
       />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  fallback: { alignItems: 'center', overflow: 'hidden' },
+  fallback: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
 });

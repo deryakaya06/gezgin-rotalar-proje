@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { collection, getCountFromServer } from 'firebase/firestore';
+import { collection, getCountFromServer } from '@/store';
 import { COLLECTIONS } from '@repo/shared';
 
 import { db } from '@/firebase';

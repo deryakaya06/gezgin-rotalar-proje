@@ -1,17 +1,9 @@
+import { PlacePhoto } from '@/components/place-photo';
 import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
-import {
-  collection,
-  doc,
-  getDocs,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  where,
-} from 'firebase/firestore';
+import { collection, doc, getDocs, limit, onSnapshot, orderBy, query, where } from '@/store';
 import { COLLECTIONS, type CheckIn, type UserProfile, type WithId } from '@repo/shared';
 
 import { FollowButton } from '@/components/follow-button';
@@ -50,7 +42,7 @@ export default function UserProfileScreen() {
       collection(db, COLLECTIONS.checkIns),
       where('userId', '==', id),
       orderBy('createdAt', 'desc'),
-      limit(20)
+      limit(20),
     );
     getDocs(q)
       .then((snapshot) => {
@@ -58,11 +50,11 @@ export default function UserProfileScreen() {
           snapshot.docs.map((docItem) => ({
             id: docItem.id,
             ...(docItem.data() as CheckIn),
-          }))
+          })),
         );
       })
       .catch((error) => {
-        console.log('Check-in\'ler alınamadı:', error.message);
+        console.log("Check-in'ler alınamadı:", error.message);
       });
   }, [id]);
 
@@ -99,7 +91,14 @@ export default function UserProfileScreen() {
               <ThemedText type="caption" themeColor="textSecondary">
                 {formatDate(item.createdAt)}
               </ThemedText>
-              {item.photoUrl ? <CheckInPhoto url={item.photoUrl} style={styles.photo} /> : null}
+              {item.photoUrl ? (
+                <CheckInPhoto url={item.photoUrl} style={styles.photo} />
+              ) : (
+                <PlacePhoto
+                  name={item.locationName}
+                  style={{ width: '100%', aspectRatio: 1.65, borderRadius: 15 }}
+                />
+              )}
               {item.note ? <ThemedText type="small">{item.note}</ThemedText> : null}
             </Card>
           )}

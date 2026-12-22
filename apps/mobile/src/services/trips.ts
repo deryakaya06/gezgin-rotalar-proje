@@ -10,7 +10,7 @@ import {
   setDoc,
   updateDoc,
   where,
-} from 'firebase/firestore';
+} from '@/store';
 import { COLLECTIONS, type PlannedTrip, type WithId } from '@repo/shared';
 
 import { db } from '@/firebase';

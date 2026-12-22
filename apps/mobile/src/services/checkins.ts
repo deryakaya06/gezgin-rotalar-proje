@@ -10,7 +10,7 @@ import {
   serverTimestamp,
   where,
   writeBatch,
-} from 'firebase/firestore';
+} from '@/store';
 import {
   COLLECTIONS,
   DUPLICATE_CHECKIN_WINDOW_HOURS,

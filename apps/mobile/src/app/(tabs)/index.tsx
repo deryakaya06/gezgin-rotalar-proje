@@ -1,19 +1,20 @@
+import { PlacePhoto } from '@/components/place-photo';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { TravelHome, Planner } from '@/components/travel-home';
+import { Brand, ThemeSwitch } from '@/components/brand';
+import {
+  useWindowDimensions,
+  Platform,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  where,
-} from 'firebase/firestore';
+import { guest, collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, where } from '@/store';
 import { COLLECTIONS, type CheckIn, type UserProfile } from '@repo/shared';
 
 import { Avatar } from '@/components/avatar';
@@ -60,10 +61,8 @@ async function fetchCheckIns(mode: FeedMode, followingIds: string[]) {
   }
   const snapshots = await Promise.all(
     chunks.map((ids) =>
-      getDocs(
-        query(checkIns, where('userId', 'in', ids), orderBy('createdAt', 'desc'), limit(FEED_SIZE))
-      )
-    )
+      getDocs(query(checkIns, where('userId', 'in', ids), orderBy('createdAt', 'desc'), limit(FEED_SIZE))),
+    ),
   );
   return snapshots
     .flatMap((s) => s.docs)
@@ -80,9 +79,7 @@ async function fetchFeed(mode: FeedMode, followingIds: string[]): Promise<FeedIt
   }));
 
   const uniqueUserIds = Array.from(new Set(rawItems.map((item) => item.userId)));
-  const userDocs = await Promise.all(
-    uniqueUserIds.map((uid) => getDoc(doc(db, COLLECTIONS.users, uid)))
-  );
+  const userDocs = await Promise.all(uniqueUserIds.map((uid) => getDoc(doc(db, COLLECTIONS.users, uid))));
   const userMap: Record<string, Partial<UserProfile> | undefined> = {};
   userDocs.forEach((userSnap, index) => {
     userMap[uniqueUserIds[index]] = userSnap.data() as Partial<UserProfile> | undefined;
@@ -96,6 +93,9 @@ async function fetchFeed(mode: FeedMode, followingIds: string[]): Promise<FeedIt
 }
 
 export default function HomeScreen() {
+  const { width } = useWindowDimensions();
+  const sidebar = Platform.OS === 'web' && width >= 900;
+  const planner = width >= (sidebar ? 1180 : 950);
   const [mode, setMode] = useState<FeedMode>('kesfet');
   const [followingIds, setFollowingIds] = useState<string[] | null>(null);
   const [items, setItems] = useState<FeedItem[]>([]);
@@ -104,7 +104,7 @@ export default function HomeScreen() {
 
   const router = useRouter();
   const theme = useTheme();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [error, setError] = useState('');
   const { data: recommender } = useRecommender();
   // Öneri modelinin "tanıyor olabileceğin gezginler" listesinden takip edilenler çıkarılır.
@@ -138,7 +138,7 @@ export default function HomeScreen() {
     },
     // followingKey, followingIds dizisinin içeriği değiştiğinde yeniden yüklemek için.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [user, mode, followingKey]
+    [user, mode, followingKey],
   );
 
   // Sekmeye her dönüldüğünde (ör. check-in yaptıktan sonra) akış yenilenir.
@@ -149,7 +149,7 @@ export default function HomeScreen() {
       return () => {
         signal.cancelled = true;
       };
-    }, [load])
+    }, [load]),
   );
 
   function selectMode(next: FeedMode) {
@@ -170,7 +170,7 @@ export default function HomeScreen() {
       (error) => {
         console.log('Takip listesi alınamadı:', error.message);
         setFollowingIds([]);
-      }
+      },
     );
   }, [user]);
 
@@ -184,8 +184,18 @@ export default function HomeScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView
+        style={[
+          styles.safeArea,
+          {
+            flexDirection: 'row',
+            maxWidth: planner ? 1180 : 790,
+            paddingHorizontal: width < 520 ? 15 : 24,
+          },
+        ]}
+      >
         <FlatList
+          style={{ flex: 1, minWidth: 0, marginRight: planner ? 18 : 0 }}
           data={items}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
@@ -201,11 +211,15 @@ export default function HomeScreen() {
             <>
               <View style={styles.headerRow}>
                 <View style={styles.headerText}>
-                  <ThemedText type="subtitle">Gezgin Rotalar</ThemedText>
-                  <ThemedText type="caption" themeColor="textSecondary" style={styles.headerSubtitle}>
-                    AKIŞ
-                  </ThemedText>
+                  {sidebar ? (
+                    <ThemedText type="subtitle" numberOfLines={1}>
+                      Merhaba, {profile?.displayName || 'Gezgin'}
+                    </ThemedText>
+                  ) : (
+                    <Brand />
+                  )}
                 </View>
+                {!sidebar && <ThemeSwitch />}
                 <Pressable
                   onPress={() => router.push('/search')}
                   accessibilityRole="button"
@@ -221,6 +235,12 @@ export default function HomeScreen() {
                 </Pressable>
               </View>
 
+              <TravelHome />
+              {guest && (
+                <ThemedText type="caption" themeColor="textSecondary" style={{ marginBottom: 10 }}>
+                  Misafir modu · Örnek paylaşımlar ve bu cihazdaki kayıtların
+                </ThemedText>
+              )}
               <View style={styles.tabRow}>
                 <Chip label="Keşfet" selected={mode === 'kesfet'} onPress={() => selectMode('kesfet')} />
                 <Chip
@@ -254,7 +274,14 @@ export default function HomeScreen() {
 
                 <Tag label={item.locationName} tone="accent" />
 
-                {item.photoUrl ? <CheckInPhoto url={item.photoUrl} /> : null}
+                {item.photoUrl ? (
+                  <CheckInPhoto url={item.photoUrl} />
+                ) : (
+                  <PlacePhoto
+                    name={item.locationName}
+                    style={{ width: '100%', aspectRatio: 1.65, borderRadius: 15 }}
+                  />
+                )}
 
                 {item.note ? <ThemedText type="small">{item.note}</ThemedText> : null}
 
@@ -270,15 +297,16 @@ export default function HomeScreen() {
               {error
                 ? `Akış yüklenemedi: ${error}\nAşağı çekerek tekrar deneyebilirsin.`
                 : loading
-                ? 'Yükleniyor...'
-                : mode === 'takip'
-                  ? followingIds?.length
-                    ? 'Takip ettiğin kişiler henüz check-in yapmamış.'
-                    : 'Henüz kimseyi takip etmiyorsun. Lider tablosundan birilerini takip edebilirsin.'
-                  : 'Henüz kimse check-in yapmamış. İlk check-in\'i sen yap!'}
+                  ? 'Yükleniyor...'
+                  : mode === 'takip'
+                    ? followingIds?.length
+                      ? 'Takip ettiğin kişiler henüz check-in yapmamış.'
+                      : 'Henüz kimseyi takip etmiyorsun. Lider tablosundan birilerini takip edebilirsin.'
+                    : "Henüz kimse check-in yapmamış. İlk check-in'i sen yap!"}
             </ThemedText>
           }
         />
+        {planner && <Planner />}
       </SafeAreaView>
     </ThemedView>
   );
@@ -296,7 +324,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Spacing.three,
+    gap: 8,
     marginBottom: Spacing.three,
   },
   headerText: { flex: 1 },

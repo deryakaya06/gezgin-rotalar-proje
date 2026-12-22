@@ -1,3 +1,4 @@
+import {guest} from "@/store";
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { CLOUDINARY } from '@repo/shared';
@@ -55,6 +56,7 @@ async function shrinkToBase64({ uri, width, height }: PickedPhoto) {
 
 /** Fotoğrafı küçültüp Cloudinary'ye yükler ve herkese açık adresini döndürür. */
 export async function uploadPhoto(photo: PickedPhoto): Promise<string> {
+  if(guest)return "data:image/jpeg;base64,"+await shrinkToBase64(photo);
   if (!isPhotoUploadConfigured) {
     throw new Error('Fotoğraf yükleme henüz ayarlanmadı (CLOUDINARY).');
   }
