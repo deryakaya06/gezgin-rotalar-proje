@@ -1,14 +1,9 @@
+import { PlacePhoto } from '@/components/place-photo';
 import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  collection,
-  onSnapshot,
-  orderBy,
-  query,
-  where,
-} from 'firebase/firestore';
+import { collection, onSnapshot, orderBy, query, where } from '@/store';
 import { COLLECTIONS, type CheckIn, type WithId } from '@repo/shared';
 
 import { CheckInPhoto } from '@/components/check-in-photo';
@@ -21,13 +16,13 @@ import { Tag } from '@/components/ui/tag';
 import { ContentColumn, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { db } from '@/firebase';
-import { useTheme } from '@/hooks/use-theme';
+
 import { formatDate } from '@/utils/format';
 
 export default function RoutesScreen() {
   const { user } = useAuth();
   const router = useRouter();
-  const theme = useTheme();
+
   const [checkIns, setCheckIns] = useState<WithId<CheckIn>[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -37,7 +32,7 @@ export default function RoutesScreen() {
     const q = query(
       collection(db, COLLECTIONS.checkIns),
       where('userId', '==', user.uid),
-      orderBy('createdAt', 'desc')
+      orderBy('createdAt', 'desc'),
     );
 
     return onSnapshot(
@@ -51,9 +46,9 @@ export default function RoutesScreen() {
         setLoading(false);
       },
       (error) => {
-        console.log('Check-in\'ler dinlenemedi:', error.message);
+        console.log("Check-in'ler dinlenemedi:", error.message);
         setLoading(false);
-      }
+      },
     );
   }, [user]);
 
@@ -88,9 +83,7 @@ export default function RoutesScreen() {
                 {item.photoUrl ? (
                   <CheckInPhoto url={item.photoUrl} size={240} style={styles.cardPhoto} />
                 ) : (
-                  <View style={[styles.cardIcon, { backgroundColor: theme.accentSoft }]}>
-                    <ThemedText style={styles.cardEmoji}>📍</ThemedText>
-                  </View>
+                  <PlacePhoto name={item.locationName} style={styles.cardPhoto} />
                 )}
                 <View style={styles.cardContent}>
                   <ThemedText type="defaultSemiBold">{item.locationName}</ThemedText>
@@ -129,8 +122,7 @@ const styles = StyleSheet.create({
   sectionTitle: { marginBottom: Spacing.three },
   list: { gap: Spacing.three, paddingBottom: Spacing.four },
   card: { flexDirection: 'row', padding: 0, overflow: 'hidden' },
-  cardIcon: { width: 72, alignItems: 'center', justifyContent: 'center' },
-  cardEmoji: { fontSize: 28, lineHeight: 34 },
+
   cardPhoto: { width: 96, aspectRatio: undefined, height: '100%', minHeight: 96, borderRadius: 0 },
   cardContent: { flex: 1, padding: Spacing.three, gap: Spacing.one },
   emptyText: { textAlign: 'center', marginTop: Spacing.four },

@@ -1,4 +1,4 @@
-import { doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import { doc, serverTimestamp, writeBatch } from '@/store';
 import { COLLECTIONS } from '@repo/shared';
 
 import { db } from '@/firebase';

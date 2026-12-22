@@ -8,7 +8,7 @@ import {
   runTransaction,
   serverTimestamp,
   setDoc,
-} from 'firebase/firestore';
+} from '@/store';
 import { COLLECTIONS, type TripPoll, type WithId } from '@repo/shared';
 
 import { db } from '@/firebase';

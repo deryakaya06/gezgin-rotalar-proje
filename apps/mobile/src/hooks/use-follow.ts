@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot } from '@/store';
 import { COLLECTIONS } from '@repo/shared';
 
 import { useAuth } from '@/context/auth';
