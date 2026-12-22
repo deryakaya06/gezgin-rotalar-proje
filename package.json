@@ -10,7 +10,8 @@
     "test": "turbo run test",
     "admin": "npm run dev -w web",
     "web:build": "npm run build:web -w mobile",
-    "web:deploy": "npm run web:build && npx firebase-tools deploy --only hosting"
+    "web:deploy": "npm run web:build && npx firebase-tools deploy --only hosting",
+    "portable": "node scripts/portable.mjs"
   },
   "devDependencies": {
     "prettier": "3.9.6",

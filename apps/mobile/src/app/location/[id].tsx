@@ -1,3 +1,4 @@
+import { localPhoto } from '@/components/place-photo';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -11,12 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
-import {
-  DUPLICATE_CHECKIN_WINDOW_HOURS,
-  POINTS_PER_CHECKIN,
-  type Location,
-  type WithId,
-} from '@repo/shared';
+import { DUPLICATE_CHECKIN_WINDOW_HOURS, POINTS_PER_CHECKIN, type Location, type WithId } from '@repo/shared';
 
 import { LocationMap } from '@/components/location-map';
 import { PhotoPicker } from '@/components/photo-picker';
@@ -33,12 +29,7 @@ import { useScrollToInput } from '@/hooks/use-scroll-to-input';
 import { useTheme } from '@/hooks/use-theme';
 import { createCheckIn } from '@/services/checkins';
 import { directionsUrl, fetchLocation } from '@/services/locations';
-import {
-  isPhotoUploadConfigured,
-  photoThumbnail,
-  uploadPhoto,
-  type PickedPhoto,
-} from '@/services/photos';
+import { isPhotoUploadConfigured, photoThumbnail, uploadPhoto, type PickedPhoto } from '@/services/photos';
 
 export default function LocationDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -56,7 +47,14 @@ export default function LocationDetailScreen() {
     const y = scrollY.get();
     return {
       transform: [
-        { translateY: interpolate(y, [-HERO_HEIGHT, 0, HERO_HEIGHT], [-HERO_HEIGHT / 2, 0, HERO_HEIGHT * 0.4], Extrapolation.CLAMP) },
+        {
+          translateY: interpolate(
+            y,
+            [-HERO_HEIGHT, 0, HERO_HEIGHT],
+            [-HERO_HEIGHT / 2, 0, HERO_HEIGHT * 0.4],
+            Extrapolation.CLAMP,
+          ),
+        },
         { scale: interpolate(y, [-HERO_HEIGHT, 0], [2, 1], Extrapolation.CLAMP) },
       ],
     };
@@ -108,7 +106,7 @@ export default function LocationDetailScreen() {
         setMessage(
           points > 0
             ? `Check-in başarılı! +${points} puan kazandın.`
-            : `Check-in kaydedildi. Bu mekana son ${DUPLICATE_CHECKIN_WINDOW_HOURS} saatte zaten check-in yaptığın için puan verilmedi.`
+            : `Check-in kaydedildi. Bu mekana son ${DUPLICATE_CHECKIN_WINDOW_HOURS} saatte zaten check-in yaptığın için puan verilmedi.`,
         );
         setNote('');
         setPhoto(null);
@@ -136,140 +134,137 @@ export default function LocationDetailScreen() {
 
   const coordinates = location.coordinates;
 
-  const hasCover = !!location.coverPhotoUrl;
+  const local = location.coverPhotoUrl ? undefined : localPhoto(location.name);
+  const credit = local?.credit ?? location.coverPhotoCredit;
+  const link = local?.source ?? location.coverPhotoSource;
+  const hasCover = !!location.coverPhotoUrl || !!local;
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={hasCover ? ['left', 'right', 'bottom'] : undefined}>
         {/* iOS'ta klavye boşluğunu ScrollView kendisi ayarlar; ikisi birlikte çakışır. */}
-        <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
-        <Animated.ScrollView
-          ref={scrollRef}
-          automaticallyAdjustKeyboardInsets
-          onScroll={onScroll}
-          scrollEventThrottle={16}
-          keyboardShouldPersistTaps="handled"
+        <KeyboardAvoidingView
+          style={styles.keyboard}
+          behavior={Platform.OS === 'android' ? 'padding' : undefined}
         >
-          {hasCover ? (
-            <View style={styles.hero}>
-              <Animated.View style={[StyleSheet.absoluteFill, heroStyle]}>
-                <Image
-                  source={{ uri: photoThumbnail(location.coverPhotoUrl!, 1200, 900) }}
-                  style={[StyleSheet.absoluteFill, { backgroundColor: theme.backgroundElement }]}
-                  contentFit="cover"
-                  transition={250}
-                  accessibilityLabel={`${location.name} fotoğrafı`}
-                />
-              </Animated.View>
-              {/* Üstte hafif koyu geçiş: saat ve pil simgeleri açık fotoğraflarda da okunur. */}
-              <LinearGradient colors={[OnPhoto.scrim, 'transparent']} style={styles.heroTopShade} />
-              <View style={[styles.heroBack, { top: insets.top + Spacing.two }]}>
-                <BackButton floating />
-              </View>
-            </View>
-          ) : null}
-
-          <View
-            style={[
-              styles.content,
-              hasCover && [styles.sheet, { backgroundColor: theme.background }],
-            ]}
+          <Animated.ScrollView
+            ref={scrollRef}
+            automaticallyAdjustKeyboardInsets
+            onScroll={onScroll}
+            scrollEventThrottle={16}
+            keyboardShouldPersistTaps="handled"
           >
-            {hasCover ? null : <BackButton />}
-
-            {location.coverPhotoCredit ? (
-              <Pressable
-                disabled={!location.coverPhotoSource}
-                onPress={() => location.coverPhotoSource && Linking.openURL(location.coverPhotoSource)}
-                hitSlop={6}
-              >
-                <ThemedText type="caption" themeColor="textSecondary">
-                  Fotoğraf: {location.coverPhotoCredit}
-                  {location.coverPhotoSource ? ' · Wikimedia Commons' : ''}
-                </ThemedText>
-              </Pressable>
-            ) : null}
-
-            <View style={styles.titleBlock}>
-              <ThemedText type="subtitle">{location.name}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {[location.category, location.district].filter(Boolean).join(' · ')}
-                {location.rating ? (
-                  <ThemedText type="smallBold" style={{ color: theme.highlight }}>
-                    {'  '}★ {location.rating.toFixed(1)}
-                  </ThemedText>
-                ) : null}
-              </ThemedText>
-              <View style={styles.tagRow}>
-                {location.isSponsored ? <Tag label="Sponsorlu" /> : null}
-                {location.isFree ? <Tag label="Ücretsiz Giriş" tone="accent" /> : null}
+            {hasCover ? (
+              <View style={styles.hero}>
+                <Animated.View style={[StyleSheet.absoluteFill, heroStyle]}>
+                  <Image
+                    source={local?.image ?? { uri: photoThumbnail(location.coverPhotoUrl!, 1200, 900) }}
+                    style={[StyleSheet.absoluteFill, { backgroundColor: theme.backgroundElement }]}
+                    contentFit="cover"
+                    transition={250}
+                    accessibilityLabel={`${location.name} fotoğrafı`}
+                  />
+                </Animated.View>
+                {/* Üstte hafif koyu geçiş: saat ve pil simgeleri açık fotoğraflarda da okunur. */}
+                <LinearGradient colors={[OnPhoto.scrim, 'transparent']} style={styles.heroTopShade} />
+                <View style={[styles.heroBack, { top: insets.top + Spacing.two }]}>
+                  <BackButton floating />
+                </View>
               </View>
-            </View>
-
-            <ThemedText>{location.description}</ThemedText>
-
-            {location.isSponsored && location.sponsorInfo ? (
-              <Card style={[styles.sponsorCard, { borderColor: theme.highlight }]}>
-                <ThemedText type="smallBold">{location.sponsorInfo.name}</ThemedText>
-                {location.sponsorInfo.offer ? (
-                  <ThemedText type="small">{location.sponsorInfo.offer}</ThemedText>
-                ) : null}
-              </Card>
             ) : null}
 
-            {coordinates ? (
-              <>
-                <LocationMap
-                  locations={[location]}
-                  interactive={false}
-                  initialRegion={{ ...coordinates, latitudeDelta: 0.01, longitudeDelta: 0.01 }}
-                  style={styles.map}
-                />
-                <Button
-                  title="Yol Tarifi Al"
-                  variant="outline"
-                  onPress={() => Linking.openURL(directionsUrl(location, Platform.OS))}
-                />
-              </>
-            ) : null}
+            <View style={[styles.content, hasCover && [styles.sheet, { backgroundColor: theme.background }]]}>
+              {hasCover ? null : <BackButton />}
 
-            <View style={styles.checkIn}>
-              {isPhotoUploadConfigured ? (
+              {credit ? (
+                <Pressable disabled={!link} onPress={() => link && Linking.openURL(link)} hitSlop={6}>
+                  <ThemedText type="caption" themeColor="textSecondary">
+                    Fotoğraf: {credit}
+                    {link ? ' · Wikimedia Commons' : ''}
+                  </ThemedText>
+                </Pressable>
+              ) : null}
+
+              <View style={styles.titleBlock}>
+                <ThemedText type="subtitle">{location.name}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {[location.category, location.district].filter(Boolean).join(' · ')}
+                  {location.rating ? (
+                    <ThemedText type="smallBold" style={{ color: theme.highlight }}>
+                      {'  '}★ {location.rating.toFixed(1)}
+                    </ThemedText>
+                  ) : null}
+                </ThemedText>
+                <View style={styles.tagRow}>
+                  {location.isSponsored ? <Tag label="Sponsorlu" /> : null}
+                  {location.isFree ? <Tag label="Ücretsiz Giriş" tone="accent" /> : null}
+                </View>
+              </View>
+
+              <ThemedText>{location.description}</ThemedText>
+
+              {location.isSponsored && location.sponsorInfo ? (
+                <Card style={[styles.sponsorCard, { borderColor: theme.highlight }]}>
+                  <ThemedText type="smallBold">{location.sponsorInfo.name}</ThemedText>
+                  {location.sponsorInfo.offer ? (
+                    <ThemedText type="small">{location.sponsorInfo.offer}</ThemedText>
+                  ) : null}
+                </Card>
+              ) : null}
+
+              {coordinates ? (
                 <>
-                  <ThemedText type="smallBold">Fotoğraf (isteğe bağlı)</ThemedText>
-                  <PhotoPicker photo={photo} onChange={setPhoto} disabled={!!saving} />
+                  <LocationMap
+                    locations={[location]}
+                    interactive={false}
+                    initialRegion={{ ...coordinates, latitudeDelta: 0.01, longitudeDelta: 0.01 }}
+                    style={styles.map}
+                  />
+                  <Button
+                    title="Yol Tarifi Al"
+                    variant="outline"
+                    onPress={() => Linking.openURL(directionsUrl(location, Platform.OS))}
+                  />
                 </>
               ) : null}
 
-              <ThemedText type="smallBold">Not (isteğe bağlı)</ThemedText>
-              <TextField
-                style={styles.noteInput}
-                placeholder="Bu mekanda neler yaşadın?"
-                value={note}
-                onChangeText={setNote}
-                maxLength={500}
-                multiline
-                {...inputProps}
-              />
-              <Button
-                title={
-                  saving === 'uploading'
-                    ? 'Fotoğraf yükleniyor...'
-                    : saving === 'saving'
-                      ? 'Kaydediliyor...'
-                      : `Check-in Yap (+${POINTS_PER_CHECKIN} Puan)`
-                }
-                onPress={handleCheckIn}
-                disabled={!!saving}
-              />
-              {message ? (
-                <ThemedText type="small" style={styles.centered}>
-                  {message}
-                </ThemedText>
-              ) : null}
+              <View style={styles.checkIn}>
+                {isPhotoUploadConfigured ? (
+                  <>
+                    <ThemedText type="smallBold">Fotoğraf (isteğe bağlı)</ThemedText>
+                    <PhotoPicker photo={photo} onChange={setPhoto} disabled={!!saving} />
+                  </>
+                ) : null}
+
+                <ThemedText type="smallBold">Not (isteğe bağlı)</ThemedText>
+                <TextField
+                  style={styles.noteInput}
+                  placeholder="Bu mekanda neler yaşadın?"
+                  value={note}
+                  onChangeText={setNote}
+                  maxLength={500}
+                  multiline
+                  {...inputProps}
+                />
+                <Button
+                  title={
+                    saving === 'uploading'
+                      ? 'Fotoğraf yükleniyor...'
+                      : saving === 'saving'
+                        ? 'Kaydediliyor...'
+                        : `Check-in Yap (+${POINTS_PER_CHECKIN} Puan)`
+                  }
+                  onPress={handleCheckIn}
+                  disabled={!!saving}
+                />
+                {message ? (
+                  <ThemedText type="small" style={styles.centered}>
+                    {message}
+                  </ThemedText>
+                ) : null}
+              </View>
             </View>
-          </View>
-        </Animated.ScrollView>
+          </Animated.ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </ThemedView>

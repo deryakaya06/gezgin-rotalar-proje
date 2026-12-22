@@ -1,10 +1,18 @@
+import { PlacePhoto } from '@/components/place-photo';
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  useWindowDimensions,
+  Platform,
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { personalizeWeights, recommendLocations, type Location, type WithId } from '@repo/shared';
 
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 
 import { LocationMap } from '@/components/location-map';
@@ -18,7 +26,7 @@ import { useAuth } from '@/context/auth';
 import { useDismissedPlaces } from '@/hooks/use-dismissed-places';
 import { useRecommender } from '@/hooks/use-recommender';
 import { useTheme } from '@/hooks/use-theme';
-import { photoThumbnail } from '@/services/photos';
+
 import {
   LOCATION_FILTERS,
   districtsOf,
@@ -28,6 +36,9 @@ import {
 } from '@/services/locations';
 
 export default function ExploreScreen() {
+  const { width } = useWindowDimensions();
+  const available = width - (Platform.OS === 'web' && width >= 900 ? 258 : 0);
+  const columns = available >= 1060 ? 3 : available >= 690 ? 2 : 1;
   const router = useRouter();
   const theme = useTheme();
   const [view, setView] = useState<'list' | 'map'>('list');
@@ -44,7 +55,12 @@ export default function ExploreScreen() {
   // seçimleriyle kişiselleşir. Gizlenen mekanlar gösterilmez.
   const picks = useMemo(() => {
     if (!recommender || !user) return [];
-    const { weights } = personalizeWeights(recommender.model, user.uid, recommender.learned.model, dismissedIds);
+    const { weights } = personalizeWeights(
+      recommender.model,
+      user.uid,
+      recommender.learned.model,
+      dismissedIds,
+    );
     return recommendLocations(recommender.model, user.uid, {
       weights: weights ?? undefined,
       limit: 6 + dismissedIds.size,
@@ -78,7 +94,7 @@ export default function ExploreScreen() {
   const header = (
     <View style={styles.header}>
       <View style={styles.titleRow}>
-        <ThemedText type="subtitle">Şehri Keşfet</ThemedText>
+        <ThemedText type="subtitle">İstanbul’u Keşfet</ThemedText>
         <View style={styles.viewToggle}>
           <Chip label="Liste" selected={view === 'list'} onPress={() => setView('list')} />
           <Chip label="Harita" selected={view === 'map'} onPress={() => setView('map')} />
@@ -103,7 +119,11 @@ export default function ExploreScreen() {
               </ThemedText>
             </Pressable>
           </View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.picksRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.picksRow}
+          >
             {picks.map(({ id, location, reasons, score }) => (
               <PressableScale
                 key={id}
@@ -113,16 +133,11 @@ export default function ExploreScreen() {
                 accessibilityLabel={`${location.name}. ${reasons[0]}`}
               >
                 <View style={[styles.pickCover, { backgroundColor: theme.backgroundElement }]}>
-                  {location.coverPhotoUrl ? (
-                    <Image
-                      source={{ uri: photoThumbnail(location.coverPhotoUrl, 400, 260) }}
-                      style={StyleSheet.absoluteFill}
-                      contentFit="cover"
-                      transition={150}
-                    />
-                  ) : (
-                    <ThemedText style={styles.coverEmoji}>{categoryEmoji(location.category)}</ThemedText>
-                  )}
+                  <PlacePhoto
+                    name={location.name}
+                    url={location.coverPhotoUrl}
+                    style={StyleSheet.absoluteFill}
+                  />
                   <View style={styles.pickScore}>
                     <ThemedText type="caption" style={styles.badgeText}>
                       %{Math.round(score * 100)}
@@ -175,7 +190,7 @@ export default function ExploreScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={[styles.safeArea, { maxWidth: 1140 }]}>
         {view === 'map' ? (
           <View style={styles.mapContainer}>
             {header}
@@ -183,59 +198,54 @@ export default function ExploreScreen() {
           </View>
         ) : (
           <FlatList
+            key={columns}
+            numColumns={columns}
+            columnWrapperStyle={columns > 1 ? { justifyContent: 'space-between' } : undefined}
             data={visible}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.list}
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={header}
             renderItem={({ item, index }) => (
-              <FadeInItem index={index}>
-                <PressableScale
-                  style={styles.card}
-                  onPress={() => openLocation(item)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${item.name}, ${[item.category, item.district].filter(Boolean).join(', ')}`}
-                >
-                  <View style={[styles.cover, { backgroundColor: theme.backgroundElement }]}>
-                    {item.coverPhotoUrl ? (
-                      <Image
-                        source={{ uri: photoThumbnail(item.coverPhotoUrl, 800, 600) }}
-                        style={StyleSheet.absoluteFill}
-                        contentFit="cover"
-                        transition={150}
-                        accessibilityIgnoresInvertColors
-                      />
-                    ) : (
-                      <ThemedText style={styles.coverEmoji}>{categoryEmoji(item.category)}</ThemedText>
-                    )}
-                    {item.isSponsored ? (
-                      <View style={styles.badge}>
-                        <ThemedText type="caption" style={styles.badgeText}>
-                          SPONSORLU
-                        </ThemedText>
-                      </View>
-                    ) : null}
-                    {/* Alttan koyulaşan geçiş: ad ve bilgiler fotoğrafın üstünde okunur. */}
-                    <LinearGradient colors={['transparent', OnPhoto.scrim]} style={styles.shade}>
-                      <View style={styles.shadeText}>
-                        <ThemedText type="heading" style={styles.onPhoto} numberOfLines={1}>
-                          {item.name}
-                        </ThemedText>
-                        <ThemedText type="caption" style={styles.onPhotoSoft} numberOfLines={1}>
-                          {[item.category, item.district, item.isFree ? 'Ücretsiz giriş' : null]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </ThemedText>
-                      </View>
-                      {item.rating ? (
-                        <ThemedText type="smallBold" style={styles.rating}>
-                          ★ {item.rating.toFixed(1)}
-                        </ThemedText>
+              <View style={{ width: columns === 3 ? '32%' : columns === 2 ? '49%' : '100%' }}>
+                <FadeInItem index={index}>
+                  <PressableScale
+                    style={styles.card}
+                    onPress={() => openLocation(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${item.name}, ${[item.category, item.district].filter(Boolean).join(', ')}`}
+                  >
+                    <View style={[styles.cover, { backgroundColor: theme.backgroundElement }]}>
+                      <PlacePhoto name={item.name} url={item.coverPhotoUrl} style={StyleSheet.absoluteFill} />
+                      {item.isSponsored ? (
+                        <View style={styles.badge}>
+                          <ThemedText type="caption" style={styles.badgeText}>
+                            SPONSORLU
+                          </ThemedText>
+                        </View>
                       ) : null}
-                    </LinearGradient>
-                  </View>
-                </PressableScale>
-              </FadeInItem>
+                      {/* Alttan koyulaşan geçiş: ad ve bilgiler fotoğrafın üstünde okunur. */}
+                      <LinearGradient colors={['transparent', OnPhoto.scrim]} style={styles.shade}>
+                        <View style={styles.shadeText}>
+                          <ThemedText type="heading" style={styles.onPhoto} numberOfLines={1}>
+                            {item.name}
+                          </ThemedText>
+                          <ThemedText type="caption" style={styles.onPhotoSoft} numberOfLines={1}>
+                            {[item.category, item.district, item.isFree ? 'Ücretsiz giriş' : null]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </ThemedText>
+                        </View>
+                        {item.rating ? (
+                          <ThemedText type="smallBold" style={styles.rating}>
+                            ★ {item.rating.toFixed(1)}
+                          </ThemedText>
+                        ) : null}
+                      </LinearGradient>
+                    </View>
+                  </PressableScale>
+                </FadeInItem>
+              </View>
             )}
             ListEmptyComponent={
               !loading ? (
@@ -251,26 +261,17 @@ export default function ExploreScreen() {
   );
 }
 
-const CATEGORY_EMOJI: Record<string, string> = {
-  Tarihi: '🏛️',
-  Müze: '🖼️',
-  Park: '🌳',
-  Manzara: '🌅',
-  Çarşı: '🛍️',
-  Sokak: '🚶',
-  Ada: '⛴️',
-  Lezzet: '🍰',
-};
-
-function categoryEmoji(category?: string) {
-  return (category && CATEGORY_EMOJI[category]) ?? '📍';
-}
-
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { ...ContentColumn, flex: 1, paddingHorizontal: Spacing.four, paddingTop: Spacing.four },
   header: { gap: Spacing.three, marginBottom: Spacing.three },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  titleRow: {
+    flexWrap: 'wrap',
+    gap: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   viewToggle: { flexDirection: 'row', gap: Spacing.two },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   districtRow: { gap: Spacing.two, paddingRight: Spacing.four },
@@ -279,7 +280,7 @@ const styles = StyleSheet.create({
   list: { gap: Spacing.three, paddingBottom: Spacing.four },
   card: { borderRadius: Radius.large, overflow: 'hidden' },
   cover: { aspectRatio: 4 / 3, alignItems: 'center', justifyContent: 'center' },
-  coverEmoji: { fontSize: 40, lineHeight: 48 },
+
   badge: {
     position: 'absolute',
     top: Spacing.three,

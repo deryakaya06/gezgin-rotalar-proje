@@ -8,7 +8,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc } from '@/store';
 import { COLLECTIONS } from '@repo/shared';
 
 import { ThemedText } from '@/components/themed-text';

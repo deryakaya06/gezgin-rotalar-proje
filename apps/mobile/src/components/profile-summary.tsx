@@ -10,9 +10,9 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useFollowCounts } from '@/hooks/use-follow-counts';
 
 const BADGES = [
-  { id: 'first', emoji: '🌱', label: 'İlk Adım', min: 1 },
-  { id: 'explorer', emoji: '🧭', label: 'Kaşif', min: 5 },
-  { id: 'master', emoji: '🏆', label: 'Rota Ustası', min: 10 },
+  { id: 'first', label: 'İlk Adım', min: 1 },
+  { id: 'explorer', label: 'Kaşif', min: 5 },
+  { id: 'master', label: 'Rota Ustası', min: 10 },
 ];
 
 /** Profil kartı + puan/check-in/rozet istatistikleri. Kendi profilin ve başkalarınınki için ortak. */
@@ -97,7 +97,6 @@ export function ProfileSummary({
         <View style={styles.badgeRow}>
           {earnedBadges.map((b) => (
             <View key={b.id} style={styles.badgeItem}>
-              <ThemedText style={styles.badgeEmoji}>{b.emoji}</ThemedText>
               <ThemedText type="caption" themeColor="textSecondary">
                 {b.label}
               </ThemedText>
@@ -119,5 +118,4 @@ const styles = StyleSheet.create({
   statNumber: { fontSize: 22, lineHeight: 30 },
   badgeRow: { flexDirection: 'row', gap: Spacing.three, justifyContent: 'center' },
   badgeItem: { alignItems: 'center', gap: 2 },
-  badgeEmoji: { fontSize: 28, lineHeight: 34 },
 });

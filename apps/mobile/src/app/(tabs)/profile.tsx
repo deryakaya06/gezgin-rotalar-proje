@@ -1,4 +1,7 @@
-import { Pressable, ScrollView, StyleSheet, useColorScheme, View } from 'react-native';
+import { guest, changeGuest } from '@/store';
+import { ThemeSwitch } from '@/components/brand';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -21,7 +24,9 @@ export default function ProfileScreen() {
   const scheme = useColorScheme();
 
   const memberSince = profile?.createdAt?.toDate
-    ? profile.createdAt.toDate().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
+    ? profile.createdAt
+        .toDate()
+        .toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
     : '—';
 
   const rows = [
@@ -30,17 +35,20 @@ export default function ProfileScreen() {
     {
       icon: (scheme === 'dark' ? 'moon-outline' : 'sunny-outline') as 'moon-outline' | 'sunny-outline',
       label: 'Tema',
-      value: `${scheme === 'dark' ? 'Koyu' : 'Açık'} — cihaz ayarını izliyor`,
+      value: `${scheme === 'dark' ? 'Koyu' : 'Açık'}`,
     },
     {
       icon: 'shield-checkmark-outline' as const,
       label: 'Oturum',
-      value: 'Açık — uygulama kapatılıp açılsa da korunur',
+      value: guest
+        ? 'Misafir · Kayıtlar yalnızca bu tarayıcıda'
+        : 'Açık — uygulama kapatılıp açılsa da korunur',
     },
   ];
 
   function handleLogout() {
     // Yönlendirmeyi _layout'taki Stack.Protected yapar.
+    if (guest) return changeGuest(false);
     signOut(auth);
   }
 
@@ -52,6 +60,7 @@ export default function ProfileScreen() {
             <ThemedText type="subtitle" style={styles.title}>
               Profil
             </ThemedText>
+            <ThemeSwitch />
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Lider tablosu"
@@ -97,7 +106,13 @@ export default function ProfileScreen() {
             {rows.map((row, index) => (
               <View
                 key={row.label}
-                style={[styles.row, index > 0 && { borderTopColor: theme.border, borderTopWidth: StyleSheet.hairlineWidth }]}
+                style={[
+                  styles.row,
+                  index > 0 && {
+                    borderTopColor: theme.border,
+                    borderTopWidth: StyleSheet.hairlineWidth,
+                  },
+                ]}
               >
                 <Ionicons name={row.icon} size={20} color={theme.highlight} />
                 <View style={styles.rowText}>
@@ -128,13 +143,24 @@ const styles = StyleSheet.create({
   },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   title: { flex: 1 },
-  headerButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  headerButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   pressed: { opacity: 0.6 },
   statsLink: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   statsIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   statsText: { flex: 1, gap: 2 },
   searchWrap: { alignSelf: 'stretch', marginTop: Spacing.three },
   rows: { paddingVertical: 0 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.three },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+    paddingVertical: Spacing.three,
+  },
   rowText: { flex: 1, gap: 2 },
 });

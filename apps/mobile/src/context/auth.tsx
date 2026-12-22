@@ -1,6 +1,13 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { guest, doc, onSnapshot } from '@/store';
 import { COLLECTIONS, type UserProfile } from '@repo/shared';
 
 import { auth, db } from '@/firebase';
@@ -19,15 +26,23 @@ const AuthContext = createContext<AuthState>({
   initializing: true,
 });
 
+const subscribeSession = () => () => {};
+const browserGuest = () => guest;
+const serverGuest = () => false;
+const visitor = { uid: 'guest' } as User;
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const localSession = useSyncExternalStore(subscribeSession, browserGuest, serverGuest);
+  const [account, setUser] = useState<User | null>(null);
+  const user = localSession ? visitor : account;
   // Profil, ait olduğu kullanıcının uid'siyle birlikte tutulur; çıkış yapıldığında
   // veya kullanıcı değiştiğinde eski profil effect içinde sıfırlanmadan geçersiz sayılır.
   const [profileState, setProfileState] = useState<{ uid: string; data: UserProfile | null }>();
   const profile = user && profileState?.uid === user.uid ? profileState.data : null;
-  const [initializing, setInitializing] = useState(true);
+  const [pending, setInitializing] = useState(true);
+  const initializing = pending && !localSession;
 
   useEffect(() => {
+    if (guest) return;
     return onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setInitializing(false);
@@ -59,15 +74,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       (error) => {
         console.log('Profil dinlenemedi:', error.message);
-      }
+      },
     );
   }, [user]);
 
-  return (
-    <AuthContext.Provider value={{ user, profile, initializing }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{ user, profile, initializing }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

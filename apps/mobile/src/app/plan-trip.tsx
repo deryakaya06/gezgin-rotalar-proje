@@ -1,15 +1,10 @@
+import { PlacePhoto } from '@/components/place-photo';
 import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import {
-  MAX_TRIP_INVITES,
-  MAX_TRIP_STOPS,
-  type Location,
-  type UserProfile,
-  type WithId,
-} from '@repo/shared';
+import { MAX_TRIP_INVITES, MAX_TRIP_STOPS, type Location, type UserProfile, type WithId } from '@repo/shared';
 
 import { ThemedCalendar } from '@/components/themed-calendar';
 import { ThemedText } from '@/components/themed-text';
@@ -28,7 +23,7 @@ import { createPlannedTrip } from '@/services/trips';
 import { fetchFollowList } from '@/services/users';
 import { dayKey } from '@/utils/route';
 
-const VISIBLE_RESULTS = 6;
+const VISIBLE_RESULTS = 12;
 
 /** /plan-trip?date=2026-12-05 — ileri tarihli gezi planı formu. */
 export default function PlanTripScreen() {
@@ -69,7 +64,7 @@ export default function PlanTripScreen() {
         ? prev.filter((value) => value !== id)
         : prev.length < MAX_TRIP_INVITES
           ? [...prev, id]
-          : prev
+          : prev,
     );
   }
 
@@ -87,13 +82,12 @@ export default function PlanTripScreen() {
     });
   }
 
-
   const results = useMemo(
     () =>
       filterLocations(locations, { search, filter: 'Tümü', district: null })
         .filter((l) => !selected.some((s) => s.id === l.id))
         .slice(0, VISIBLE_RESULTS),
-    [locations, search, selected]
+    [locations, search, selected],
   );
 
   async function save() {
@@ -113,10 +107,9 @@ export default function PlanTripScreen() {
           locationNames: selected.map((l) => l.name),
           note: note.trim(),
         },
-        invitedIds
+        invitedIds,
       );
-      if (router.canGoBack()) router.back();
-      else router.replace('/calendar');
+      router.replace({ pathname: '/calendar', params: { date } });
     } catch (e) {
       setError('Plan kaydedilemedi: ' + (e as Error).message);
       setSaving(false);
@@ -127,104 +120,124 @@ export default function PlanTripScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
         {/* iOS'ta klavye boşluğunu ScrollView kendisi ayarlar; ikisi birlikte çakışır. */}
-        <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
-        <ScrollView ref={scrollRef} automaticallyAdjustKeyboardInsets contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <BackButton />
-          <ThemedText type="subtitle">Gezi Planla</ThemedText>
+        <KeyboardAvoidingView
+          style={styles.keyboard}
+          behavior={Platform.OS === 'android' ? 'padding' : undefined}
+        >
+          <ScrollView
+            ref={scrollRef}
+            automaticallyAdjustKeyboardInsets
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+          >
+            <BackButton />
+            <ThemedText type="subtitle">Gezi Planla</ThemedText>
 
-          <TextField placeholder="Plan adı (ör. Boğaz turu)" value={title} onChangeText={setTitle} maxLength={80} />
-
-          <Card style={styles.calendarCard}>
-            <ThemedCalendar
-              current={date}
-              minDate={today}
-              markedDates={{ [date]: { selected: true, selectedColor: theme.primary } }}
-              onDayPress={(day) => setDate(day.dateString)}
+            <TextField
+              placeholder="Plan adı (ör. Boğaz turu)"
+              value={title}
+              onChangeText={setTitle}
+              maxLength={80}
             />
-          </Card>
 
-          <ThemedText type="defaultSemiBold">
-            Duraklar ({selected.length}/{MAX_TRIP_STOPS})
-          </ThemedText>
-          {selected.map((location, index) => (
-            <Card key={location.id} style={styles.row}>
-              <ThemedText type="smallBold" style={{ color: theme.primary }}>
-                {index + 1}
-              </ThemedText>
-              <ThemedText style={styles.rowText}>{location.name}</ThemedText>
-              {index > 0 ? (
-                <Pressable
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${location.name} durağını yukarı taşı`}
-                  onPress={() => move(index, -1)}
-                >
-                  <Ionicons name="chevron-up" size={20} color={theme.textSecondary} />
-                </Pressable>
-              ) : null}
-              {index < selected.length - 1 ? (
-                <Pressable
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${location.name} durağını aşağı taşı`}
-                  onPress={() => move(index, 1)}
-                >
-                  <Ionicons name="chevron-down" size={20} color={theme.textSecondary} />
-                </Pressable>
-              ) : null}
-              <Pressable
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel={`${location.name} durağını çıkar`}
-                onPress={() => changeStops((prev) => prev.filter((l) => l.id !== location.id))}
-              >
-                <Ionicons name="close" size={20} color={theme.textSecondary} />
-              </Pressable>
-            </Card>
-          ))}
-
-          {selected.length < MAX_TRIP_STOPS ? (
-            <>
-              <TextField
-                placeholder="Mekan, ilçe veya kategori ara..."
-                value={search}
-                onChangeText={setSearch}
-                autoCorrect={false}
+            <Card style={styles.calendarCard}>
+              <ThemedCalendar
+                current={date}
+                minDate={today}
+                markedDates={{ [date]: { selected: true, selectedColor: theme.primary } }}
+                onDayPress={(day) => setDate(day.dateString)}
               />
-              {results.map((location) => (
-                <Pressable
-                  key={location.id}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${location.name} durağını ekle`}
-                  onPress={() => changeStops((prev) => [...prev, location])}
-                  style={({ pressed }) => [
-                    styles.result,
-                    { borderColor: theme.border },
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <View style={styles.rowText}>
-                    <ThemedText type="small">{location.name}</ThemedText>
-                    {location.district ? (
-                      <ThemedText type="caption" themeColor="textSecondary">
-                        {location.district}
-                      </ThemedText>
-                    ) : null}
-                  </View>
-                  <Ionicons name="add-circle-outline" size={22} color={theme.primary} />
-                </Pressable>
-              ))}
-            </>
-          ) : null}
+            </Card>
 
-          <>
+            <ThemedText type="defaultSemiBold">
+              Duraklar ({selected.length}/{MAX_TRIP_STOPS})
+            </ThemedText>
+            {selected.map((location, index) => (
+              <Card key={location.id} style={styles.row}>
+                <ThemedText type="smallBold" style={{ color: theme.primary }}>
+                  {index + 1}
+                </ThemedText>
+                <PlacePhoto name={location.name} url={location.coverPhotoUrl} />
+                <ThemedText style={styles.rowText}>{location.name}</ThemedText>
+                {index > 0 ? (
+                  <Pressable
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${location.name} durağını yukarı taşı`}
+                    onPress={() => move(index, -1)}
+                  >
+                    <Ionicons name="chevron-up" size={20} color={theme.textSecondary} />
+                  </Pressable>
+                ) : null}
+                {index < selected.length - 1 ? (
+                  <Pressable
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${location.name} durağını aşağı taşı`}
+                    onPress={() => move(index, 1)}
+                  >
+                    <Ionicons name="chevron-down" size={20} color={theme.textSecondary} />
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${location.name} durağını çıkar`}
+                  onPress={() => changeStops((prev) => prev.filter((l) => l.id !== location.id))}
+                >
+                  <Ionicons name="close" size={20} color={theme.textSecondary} />
+                </Pressable>
+              </Card>
+            ))}
+
+            {selected.length < MAX_TRIP_STOPS ? (
+              <>
+                <TextField
+                  placeholder="Mekan, ilçe veya kategori ara..."
+                  value={search}
+                  onChangeText={setSearch}
+                  autoCorrect={false}
+                />
+                {results.map((location) => (
+                  <Pressable
+                    key={location.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${location.name} durağını ekle`}
+                    onPress={() => changeStops((prev) => [...prev, location])}
+                    style={({ pressed }) => [
+                      styles.result,
+                      { borderColor: theme.border },
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <PlacePhoto name={location.name} url={location.coverPhotoUrl} />
+                    <View style={styles.rowText}>
+                      <ThemedText type="small">{location.name}</ThemedText>
+                      {location.district ? (
+                        <ThemedText type="caption" themeColor="textSecondary">
+                          {location.district}
+                        </ThemedText>
+                      ) : null}
+                    </View>
+                    <Ionicons name="add-circle-outline" size={22} color={theme.primary} />
+                  </Pressable>
+                ))}
+              </>
+            ) : null}
+
+            <>
               <ThemedText type="defaultSemiBold">
                 Davet et ({invitedIds.length}/{MAX_TRIP_INVITES})
               </ThemedText>
               <ThemedText type="caption" themeColor="textSecondary">
-                Davet, kişinin takviminde görünür; kabul edenler planı kendi takviminde görür ve gezi sohbetine katılır.
+                Davet, kişinin takviminde görünür; kabul edenler planı kendi takviminde görür ve gezi
+                sohbetine katılır.
               </ThemedText>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chips}
+              >
                 {following.map((person) => (
                   <Chip
                     key={person.id}
@@ -241,21 +254,21 @@ export default function PlanTripScreen() {
                   </ThemedText>
                 </Pressable>
               ) : null}
-          </>
+            </>
 
-          <TextField
-            placeholder="Not (isteğe bağlı)"
-            value={note}
-            onChangeText={setNote}
-            multiline
-            maxLength={500}
-            style={styles.note}
-            {...inputProps}
-          />
+            <TextField
+              placeholder="Not (isteğe bağlı)"
+              value={note}
+              onChangeText={setNote}
+              multiline
+              maxLength={500}
+              style={styles.note}
+              {...inputProps}
+            />
 
-          {error ? <ThemedText style={{ color: theme.danger }}>{error}</ThemedText> : null}
-          <Button title={saving ? 'Kaydediliyor...' : 'Planı Kaydet'} disabled={saving} onPress={save} />
-        </ScrollView>
+            {error ? <ThemedText style={{ color: theme.danger }}>{error}</ThemedText> : null}
+            <Button title={saving ? 'Kaydediliyor...' : 'Planı Kaydet'} disabled={saving} onPress={save} />
+          </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     </ThemedView>
