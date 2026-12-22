@@ -1,11 +1,6 @@
 # Gezgin Rotalar
 
-<!-- DEMO -->
 **Bilgisayarda açmak için** Code → Download ZIP ile projeyi indir, ZIP’i çıkar ve `index.html` dosyasını Chrome, Edge veya Safari’de aç.
-<!-- /DEMO -->
-
-**Misafir olarak devam et** ile uygulamayı hesap açmadan deneyebilirsin.
-
 1. **Rota planla** düğmesine bas ve geziye bir ad ver.
 2. Tarih seçip Ayasofya ve Pierre Loti Kahvesi gibi durakları ekle. Oklarla sırayı değiştirebilirsin.
 3. **Planı Kaydet** düğmesine bas. Kaydettiğin rota takvimde seçtiğin tarihte görünür.
