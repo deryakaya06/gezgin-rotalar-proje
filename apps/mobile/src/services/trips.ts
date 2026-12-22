@@ -7,38 +7,63 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
-  setDoc,
   updateDoc,
   where,
-} from '@/store';
+  writeBatch,
+} from 'firebase/firestore';
 import { COLLECTIONS, type PlannedTrip, type WithId } from '@repo/shared';
 
 import { db } from '@/firebase';
+import { notificationRef, notificationData } from '@/services/notifications';
 
 /**
- * Planı davetlilerle birlikte yazar. firestore.rules davet edilenlerin sahibin takip
- * ettiği kişiler olduğunu (en fazla 5) doğrular. Davetler davetlinin takviminde görünür.
+ * Planı ve davet bildirimlerini tek batch'te yazar. firestore.rules davet edilenlerin
+ * sahibin takip ettiği kişiler olduğunu ve bildirimlerin yalnızca bu planın davetlilerine
+ * gittiğini doğrular.
  */
 export function createPlannedTrip(
   uid: string,
+  actorName: string,
   trip: Pick<PlannedTrip, 'title' | 'date' | 'locationIds' | 'locationNames' | 'note'>,
   invitedIds: string[] = []
 ) {
-  return setDoc(doc(collection(db, COLLECTIONS.plannedTrips)), {
+  const tripRef = doc(collection(db, COLLECTIONS.plannedTrips));
+  const batch = writeBatch(db);
+  batch.set(tripRef, {
     ...trip,
     userId: uid,
     invitedIds,
     memberIds: [],
     createdAt: serverTimestamp(),
   });
+  for (const invitedId of invitedIds) {
+    batch.set(
+      notificationRef(invitedId, `trip_${tripRef.id}`),
+      notificationData(uid, actorName, 'trip_invite', tripRef.id, trip.title)
+    );
+  }
+  return batch.commit();
 }
 
-/** Daveti kabul eder (katılanlara geçer) ya da reddeder. */
-export function respondToTripInvite(uid: string, trip: WithId<PlannedTrip>, accept: boolean) {
-  return updateDoc(doc(db, COLLECTIONS.plannedTrips, trip.id), {
+/** Daveti kabul eder (katılanlara geçer, sahibine bildirim gider) ya da reddeder. */
+export function respondToTripInvite(
+  uid: string,
+  actorName: string,
+  trip: WithId<PlannedTrip>,
+  accept: boolean
+) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, COLLECTIONS.plannedTrips, trip.id), {
     invitedIds: arrayRemove(uid),
     ...(accept ? { memberIds: arrayUnion(uid) } : {}),
   });
+  if (accept) {
+    batch.set(
+      notificationRef(trip.userId, `tripjoin_${trip.id}_${uid}`),
+      notificationData(uid, actorName, 'trip_joined', trip.id, trip.title)
+    );
+  }
+  return batch.commit();
 }
 
 /** Katılınan plandan ayrılır. */

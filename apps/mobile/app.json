@@ -8,7 +8,13 @@
     "scheme": "gezginrotalar",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/images/icon.png"
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.gezginrotalar.app",
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -16,7 +22,9 @@
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "monochromeImage": "./assets/images/android-icon-foreground.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.gezginrotalar.app",
+      "versionCode": 1
     },
     "web": {
       "output": "static",
@@ -29,7 +37,27 @@
         {
           "backgroundColor": "#1439B2",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 160,
+          "dark": {
+            "backgroundColor": "#09132C",
+            "image": "./assets/images/splash-icon.png"
+          }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Check-in'lerine fotoğraf ekleyebilmen için galerine erişmemiz gerekiyor.",
+          "cameraPermission": "Check-in yaparken fotoğraf çekebilmen için kameraya erişmemiz gerekiyor.",
+          "microphonePermission": "Check-in'lerine sesli not ekleyebilmen için mikrofona erişmemiz gerekiyor."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Mekanların QR kodunu okutup hızlı check-in yapabilmen ve check-in fotoğrafı çekebilmen için kameraya erişmemiz gerekiyor.",
+          "microphonePermission": "Check-in'lerine sesli not ekleyebilmen için mikrofona erişmemiz gerekiyor.",
+          "recordAudioAndroid": false
         }
       ],
       "expo-font",
@@ -37,13 +65,12 @@
       "expo-status-bar",
       "expo-web-browser",
       [
-        "expo-image-picker",
+        "expo-audio",
         {
-          "photosPermission": "Check-in'lerine fotoğraf ekleyebilmen için galerine erişmemiz gerekiyor.",
-          "cameraPermission": "Check-in yaparken fotoğraf çekebilmen için kameraya erişmemiz gerekiyor.",
-          "microphonePermission": false
+          "microphonePermission": "Check-in'lerine sesli not ekleyebilmen için mikrofona erişmemiz gerekiyor."
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

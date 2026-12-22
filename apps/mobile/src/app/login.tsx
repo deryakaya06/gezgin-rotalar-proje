@@ -1,4 +1,3 @@
-import { changeGuest } from '@/store';
 import { useState } from 'react';
 import {
   useWindowDimensions,
@@ -71,9 +70,11 @@ export default function LoginScreen() {
 
       setSubmitting(true);
       createUserWithEmailAndPassword(auth, email.trim(), password)
-        .then((userCredential) =>
-          createUserProfile(userCredential.user.uid, { displayName: name, accountType }),
-        )
+        .then((userCredential) => {
+          const write = () => createUserProfile(userCredential.user.uid, { displayName: name, accountType });
+          // Ağ anlık kesildiyse bir kez daha denenir; yine olmazsa context/auth eksik profili onarır.
+          return write().catch(() => write());
+        })
         .then(() => {
           router.replace('/welcome');
         })
@@ -190,19 +191,6 @@ export default function LoginScreen() {
                       : 'Arkadaşlarınla veya partnerinle yeni rotalar keşfet.'}
                   </ThemedText>
                 </View>
-                {Platform.OS === 'web' && mode === 'login' && (
-                  <View style={{ gap: 6 }}>
-                    <Button
-                      variant="outline"
-                      title="Misafir olarak devam et"
-                      disabled={submitting}
-                      onPress={() => changeGuest(true)}
-                    />
-                    <ThemedText type="caption" themeColor="textSecondary" style={{ textAlign: 'center' }}>
-                      Örnek akışla başla. Planların yalnızca bu tarayıcıda saklanır.
-                    </ThemedText>
-                  </View>
-                )}
                 {mode === 'register' && (
                   <TextField
                     placeholder="Görünen ad"

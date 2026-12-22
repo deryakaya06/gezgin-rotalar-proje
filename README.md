@@ -1,31 +1,82 @@
 # Gezgin Rotalar
 
-**Bilgisayarda açmak için** Code → Download ZIP ile projeyi indir, ZIP’i çıkar ve `index.html` dosyasını Chrome, Edge veya Safari’de aç.
-1. **Rota planla** düğmesine bas ve geziye bir ad ver.
-2. Tarih seçip Ayasofya ve Pierre Loti Kahvesi gibi durakları ekle. Oklarla sırayı değiştirebilirsin.
-3. **Planı Kaydet** düğmesine bas. Kaydettiğin rota takvimde seçtiğin tarihte görünür.
-4. **Keşfet** bölümünde konum ara. Ay veya güneş simgesinden temayı değiştir.
+Çiftlerin ve arkadaş gruplarının gezdikleri yerlerde check-in yapıp puan topladığı, birbirlerinin rotalarını takip ettiği mobil uygulama.
 
-Misafir modundaki kişiler, paylaşımlar ve puanlar örnektir. İstanbul’daki 11 durağın [fotoğrafları ve lisansları](FOTOGRAFLAR.md) projeye dahildir. Planlar yalnızca kullandığın tarayıcıda tutulur. Haritalar ve Firebase üzerinden hesap işlemleri internet gerektirir.
+## Yapı
 
-Telefonda yayımlanan bağlantıyı Safari veya Chrome’da aç. iPhone’da **Paylaş → Ana Ekrana Ekle**, Android’de tarayıcı menüsünden **Ana ekrana ekle** seçeneğini kullanabilirsin. ZIP dosyasını telefonda önizlemek JavaScript’i çalıştırmayabilir.
+| Klasör | İçerik |
+|---|---|
+| `apps/mobile` | Expo / React Native uygulaması (Expo Router) |
+| `apps/web` | Next.js: tanıtım sitesi (`/`, `/gizlilik`, `/kosullar`) ve admin paneli (`/admin`) |
+| `packages/shared` | Ortak Firestore tipleri ve sabitler (`@repo/shared`) |
+| `packages/ui`, `packages/eslint-config`, `packages/typescript-config` | Turborepo paketleri |
+| `firestore.rules`, `firestore.indexes.json` | Firestore güvenlik kuralları ve indexler |
+| `firestore-tests` | Kuralların emülatör testleri |
+| `scripts` | Başlangıç mekan verisi (`locations.json`), yükleme betikleri, simge üretici |
+| `docs` | [Test planı ve hata listesi](docs/test-plani.md), [mağaza metinleri](docs/magaza-metinleri.md), [yayın rehberi](docs/yayin-rehberi.md) |
 
-| Sprint | Konu | Rapor |
-|---|---|---|
-| 0 | Kurulum ve Planlama | [docs/sprint-0-1.md](docs/sprint-0-1.md) |
-| 1 | Temel Kullanıcı Sistemi ve UI Altyapısı | [docs/sprint-0-1.md](docs/sprint-0-1.md) |
-| 2 | Profil ve Takip Sistemi | [docs/sprint-2.md](docs/sprint-2.md) |
-| 3 | Keşfet, Mekanlar ve Harita | [docs/sprint-3.md](docs/sprint-3.md) |
-| 4 | Check-in ve Oyunlaştırma | [docs/sprint-4.md](docs/sprint-4.md) |
-| 5 | Sosyal Akış ve Admin Paneli | [docs/sprint-5.md](docs/sprint-5.md) |
-| 6 | Takvim, Rotalar ve Moderasyon | [docs/sprint-6.md](docs/sprint-6.md) |
-| + | Makine Öğrenmesi: öneri motoru | [docs/makine-ogrenmesi.md](docs/makine-ogrenmesi.md) |
-| + | Gezi sohbeti, anketler, istatistikler, gezi rotası ve süre tahmini | [docs/ek-ozellikler.md](docs/ek-ozellikler.md) |
+## Başlangıç
 
-## Kaynak kod
+Gereksinimler: Node.js 24+, npm 11. Kural testleri için Java.
 
-Mobil uygulama ve kullanıcı web arayüzü `apps/mobile`, yönetim paneli `apps/web`, ortak veri tipleri ve öneri motoru `packages/shared` altındadır. [Teknik proje notları](PROJE.md) ve [GitHub Pages kurulumu](KURULUM.md) depoda bulunur.
+```sh
+npm install
+cd apps/mobile && npx expo start
+```
 
-Node.js 24 ve npm 11.5.1 veya uyumlu npm 11 sürümüyle kök klasörde `npm ci` çalıştır. Web geliştirme ortamı için `npm run web -w mobile`, Expo için `npm run start -w mobile` kullan. Misafir modu tarayıcı sürümünde çalışır. Mobil kaynak kod, Firebase hesabı ile giriş kullanır.
+## Firebase
 
-Kod değişikliğinden sonra `npm run portable` ile kökteki tek dosyalık uygulamayı yeniden üret. `index.html` dosyasını da değişikliklerle birlikte depoya gönder.
+Proje ücretsiz **Spark** planında; Cloud Functions kullanılmıyor. Puan ve sayaç güncellemelerini istemci tek bir batch ile yazar, `firestore.rules` bu yazımların tutarlı olduğunu doğrular.
+
+```sh
+# Kural testleri (emülatörde)
+cd firestore-tests && npm install && npm test
+
+# Kuralları ve indexleri yayınlama
+npx firebase-tools deploy --only firestore
+```
+
+## Web: tanıtım sitesi ve admin paneli
+
+```sh
+npm run admin   # tanıtım: http://localhost:3001, admin: http://localhost:3001/admin
+```
+
+Yalnızca `role: "admin"` olan hesaplar girebilir. Mekan ekleme, düzenleme, silme, sponsorlu işaretleme, kapak fotoğrafı yükleme ve OpenStreetMap'ten konum bulma buradan yapılır.
+
+## Mekanlar
+
+`locations` koleksiyonuna yalnızca admin yazabilir. Bir hesabı admin yapmak için Firebase Console'da o hesabın `users/{uid}` dokümanına `role` = `admin` (string) alanı ekle. Kullanıcılar bu alanı kendileri ekleyemez.
+
+```sh
+# scripts/locations.json içindeki mekanları yükler/günceller (tekrar çalıştırmak güvenli)
+npm run seed:locations
+
+# Eksik alanlı / kopya mekanları listeler; --delete ile listelenenlerden verilenleri siler
+npm run locations:audit
+npm run locations:audit -- --delete <id> <id>
+```
+
+Betikler admin e-postasını ve şifreyi çalıştırıldıklarında sorar; şifre ekranda görünmez ve terminal geçmişine kaydedilmez.
+
+Kapak fotoğrafları Wikipedia/Wikimedia Commons'taki serbest lisanslı görsellerden alınır ve Cloudinary'ye yüklenir. Lisanslar fotoğrafçının adını istediği için künye (`coverPhotoCredit`) mekan detayında gösterilir.
+
+```sh
+npm run covers:fetch -- --dry-run   # ne bulunacağını gösterir
+npm run covers:fetch                # fotoğrafı olmayanları çeker, locations.json'a yazar
+```
+
+## Tema
+
+Renkler yalnızca `apps/mobile/src/constants/theme.ts` içinde tanımlanır (açık/koyu). Bileşenler renkleri `useTheme()` ile okur; ortak arayüz parçaları `apps/mobile/src/components/ui/` altındadır.
+
+## Yayın
+
+Web Vercel'de (`apps/web` kök dizin), mobil EAS Build ile derlenir. Adımlar: [docs/yayin-rehberi.md](docs/yayin-rehberi.md).
+
+```sh
+cd apps/mobile
+eas build --profile preview --platform android     # iç test (.apk)
+eas build --profile production --platform all      # mağaza derlemesi
+eas submit --profile production --platform ios     # / android
+```

@@ -1,10 +1,35 @@
-import { collection, doc, getDoc, getDocs } from '@/store';
+import { collection, doc, getDoc, getDocs } from 'firebase/firestore';
 import { searchKey, COLLECTIONS, type Location, type WithId } from '@repo/shared';
 
 import { db } from '@/firebase';
+import { withOfflineFallback } from '@/services/offline-cache';
 
-/** Sponsorlu mekanlar önce, sonra puana ve ada göre sıralanmış tüm mekanlar. */
-export async function fetchLocations(): Promise<WithId<Location>[]> {
+/** Mekanları yalnızca admin değiştirir; Keşfet, takvim, plan ve öneri modeli aynı listeyi paylaşır. */
+const CACHE_MS = 5 * 60 * 1000;
+let cache: { at: number; promise: Promise<WithId<Location>[]> } | null = null;
+
+/** Sponsorlu mekanlar önce, sonra puana ve ada göre sıralanmış tüm mekanlar (5 dk önbellekli). */
+export function fetchLocations(): Promise<WithId<Location>[]> {
+  if (!cache || Date.now() - cache.at >= CACHE_MS) {
+    // Çevrimdışıyken son kaydedilen liste gelir; o kopya bellekte tutulmaz, sonraki çağrı yeniden dener.
+    const result = withOfflineFallback('locations', loadLocations);
+    const promise = result.then((r) => r.data);
+    const entry = { at: Date.now(), promise };
+    cache = entry;
+    result.then(
+      (r) => {
+        if (r.fromCache && cache === entry) cache = null;
+      },
+      () => {
+        if (cache === entry) cache = null;
+      }
+    );
+  }
+  // Her çağırana kopya: bir ekran listeyi yerinde sıralarsa diğerleri etkilenmez.
+  return cache.promise.then((list) => [...list]);
+}
+
+async function loadLocations(): Promise<WithId<Location>[]> {
   const snapshot = await getDocs(collection(db, COLLECTIONS.locations));
   const items = snapshot.docs.map((d) => ({ id: d.id, ...(d.data() as Location) }));
   return items.sort(

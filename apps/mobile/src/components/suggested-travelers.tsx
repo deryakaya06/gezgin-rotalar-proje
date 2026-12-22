@@ -66,7 +66,7 @@ export function SuggestedTravelers({
                 accessibilityLabel={`${profile.displayName} profilini aç`}
                 onPress={() => router.push({ pathname: '/user/[id]', params: { id: suggestion.id } })}
               >
-                <Avatar accountType={profile.accountType} size={52} />
+                <Avatar photoUrl={profile.photoUrl} accountType={profile.accountType} size={52} />
                 <ThemedText type="smallBold" numberOfLines={1}>
                   {profile.displayName}
                 </ThemedText>

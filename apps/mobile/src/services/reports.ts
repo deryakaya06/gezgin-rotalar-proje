@@ -1,4 +1,4 @@
-import { doc, serverTimestamp, setDoc } from '@/store';
+import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { COLLECTIONS, type ReportReason } from '@repo/shared';
 
 import { db } from '@/firebase';

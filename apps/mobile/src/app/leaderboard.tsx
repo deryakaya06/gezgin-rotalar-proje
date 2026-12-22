@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { collection, getDocs, limit, orderBy, query } from '@/store';
+import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
 import { COLLECTIONS, type UserProfile, type WithId } from '@repo/shared';
 
 import { FollowButton } from '@/components/follow-button';
+import { LoadError } from '@/components/load-error';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { BackButton } from '@/components/ui/back-button';
@@ -13,6 +14,7 @@ import { FadeInItem } from '@/components/ui/motion';
 import { ContentColumn, Radius, Spacing } from '@/constants/theme';
 import { useAuth } from '@/context/auth';
 import { db } from '@/firebase';
+import { useBlockedUsers } from '@/hooks/use-blocked-users';
 import { useTheme } from '@/hooks/use-theme';
 
 export default function LeaderboardScreen() {
@@ -20,8 +22,11 @@ export default function LeaderboardScreen() {
   const theme = useTheme();
   const { user } = useAuth();
   const currentUserId = user?.uid ?? null;
+  const { blockedIds } = useBlockedUsers();
   const [users, setUsers] = useState<WithId<UserProfile>[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const q = query(
@@ -36,14 +41,16 @@ export default function LeaderboardScreen() {
           ...docItem.data(),
         })) as WithId<UserProfile>[];
         setUsers(items);
+        setLoadFailed(false);
       })
       .catch((error) => {
         console.log('Lider tablosu yüklenemedi:', error.message);
+        setLoadFailed(true);
       })
       .finally(() => {
         setLoading(false);
       });
-  }, []);
+  }, [attempt]);
 
   return (
     <ThemedView style={styles.container}>
@@ -55,7 +62,7 @@ export default function LeaderboardScreen() {
         </ThemedText>
 
         <FlatList
-          data={users}
+          data={users.filter((item) => !blockedIds.has(item.id))}
           keyExtractor={(item) => item.id}
           contentContainerStyle={styles.list}
           renderItem={({ item, index }) => {
@@ -102,9 +109,19 @@ export default function LeaderboardScreen() {
             );
           }}
           ListEmptyComponent={
-            <ThemedText themeColor="textSecondary" style={styles.emptyText}>
-              {loading ? 'Yükleniyor...' : 'Henüz kimse puan kazanmamış.'}
-            </ThemedText>
+            loadFailed && !loading ? (
+              <LoadError
+                what="Lider tablosu"
+                onRetry={() => {
+                  setLoading(true);
+                  setAttempt((n) => n + 1);
+                }}
+              />
+            ) : (
+              <ThemedText themeColor="textSecondary" style={styles.emptyText}>
+                {loading ? 'Yükleniyor...' : 'Henüz kimse puan kazanmamış.'}
+              </ThemedText>
+            )
           }
         />
       </SafeAreaView>

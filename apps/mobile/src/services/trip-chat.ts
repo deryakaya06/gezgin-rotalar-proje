@@ -8,7 +8,7 @@ import {
   orderBy,
   query,
   serverTimestamp,
-} from '@/store';
+} from 'firebase/firestore';
 import { COLLECTIONS, type TripMessage, type WithId } from '@repo/shared';
 
 import { db } from '@/firebase';

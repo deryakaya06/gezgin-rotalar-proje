@@ -23,7 +23,7 @@ jobs:
 
       - run: npm ci
 
-      # Birim testleri: öneri motoru ve öğrenen model (packages/shared).
+      # Birim testleri: öneri motoru, rota optimizasyonu, rozetler (packages/shared).
       - run: npx turbo run lint check-types test
 
   firestore-rules:

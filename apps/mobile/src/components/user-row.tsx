@@ -29,7 +29,7 @@ export function UserRow({ user }: { user: WithId<UserProfile> }) {
         accessibilityRole="button"
         accessibilityLabel={`${user.displayName} profilini aç`}
       >
-        <Avatar accountType={user.accountType} size={40} />
+        <Avatar photoUrl={user.photoUrl} accountType={user.accountType} size={40} />
         <View style={styles.text}>
           <ThemedText type="defaultSemiBold" numberOfLines={1}>
             {user.displayName} {isMe ? '(Sen)' : ''}
